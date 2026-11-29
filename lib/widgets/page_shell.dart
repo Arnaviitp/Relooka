@@ -9,14 +9,21 @@ import 'package:relooka/widgets/custom_button.dart';
 class PageShell extends StatelessWidget {
   final String? route;
   final List<Widget> children;
+  final Color? backgroundColor;
 
-  const PageShell({super.key, required this.route, required this.children});
+  const PageShell({
+  super.key,
+  required this.route,
+  required this.children,
+  this.backgroundColor,
+});
 
   @override
   Widget build(BuildContext context) {
     final wide = MediaQuery.of(context).size.width >= 900;
     return Scaffold(
-      appBar: AppNavbar(current: route),
+  backgroundColor: backgroundColor,
+  appBar: AppNavbar(current: route),
       body: SingleChildScrollView(
         child: Center(
           child: ConstrainedBox(
@@ -45,16 +52,17 @@ class SectionTitle extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
-      child: Wrap(
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: 10,
-        runSpacing: 4,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.baseline,
+        textBaseline: TextBaseline.alphabetic,
         children: [
-          Text(text, style: AppTheme.heading(size: 30)),
-          if (trailing != null)
+          Flexible(child: Text(text, style: AppTheme.heading(size: 30))),
+          if (trailing != null) ...[
+            const SizedBox(width: 10),
             Text(trailing!,
                 style: const TextStyle(
                     fontSize: 15, color: AppColors.textSecondary)),
+          ],
         ],
       ),
     );
@@ -69,6 +77,10 @@ class HeroBanner extends StatelessWidget {
   final String buttonLabel;
   final VoidCallback onPressed;
   final Color imageColor;
+  final Color? bannerColor;
+  final Color? accentColor;
+  final Color? buttonColor;
+  final Color? buttonTextColor;
 
   /// Optional real hero photo (asset path or http URL).
   final String? imageUrl;
@@ -82,23 +94,26 @@ class HeroBanner extends StatelessWidget {
     required this.onPressed,
     this.imageColor = AppColors.maroon,
     this.imageUrl,
+    this.bannerColor,
+    this.accentColor,
+    this.buttonColor,
+    this.buttonTextColor,
   });
 
   @override
   Widget build(BuildContext context) {
-    final wide = MediaQuery.of(context).size.width >= 900;
+    final wide = MediaQuery.of(context).size.width >= 800;
 
     final text = Padding(
       padding: EdgeInsets.all(wide ? 40 : 24),
       child: Column(
-        mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (eyebrow != null) ...[
             Text(eyebrow!,
-                style: const TextStyle(
-                    color: AppColors.accent,
+                style: TextStyle(
+                    color: accentColor ?? AppColors.accent,
                     fontWeight: FontWeight.w700,
                     letterSpacing: 1.2,
                     fontSize: 14)),
@@ -106,20 +121,22 @@ class HeroBanner extends StatelessWidget {
           ],
           Text(title,
               style: AppTheme.heading(
-                  size: wide ? 44 : 30, color: Colors.white, height: 1.1)),
+                  size: wide ? 46 : 32, color: Colors.white, height: 1.1)),
           const SizedBox(height: 14),
           Text(subtitle,
               style: TextStyle(
-                  fontSize: wide ? 17 : 15,
-                  color: Colors.white.withValues(alpha: 0.9),
+                  fontSize: wide ? 18 : 15,
+                  color: Colors.white.withOpacity(0.9),
                   height: 1.4)),
           const SizedBox(height: 24),
           CustomButton(
-            label: buttonLabel,
-            trailingIcon: Icons.arrow_forward,
-            style: CustomButtonStyle.accent,
-            onPressed: onPressed,
-          ),
+                  label: buttonLabel,
+                  trailingIcon: Icons.arrow_forward,
+                  style: CustomButtonStyle.accent,
+                  buttonColor: buttonColor,
+                  textColor: buttonTextColor,
+                  onPressed: onPressed,
+                ),
         ],
       ),
     );
@@ -133,33 +150,29 @@ class HeroBanner extends StatelessWidget {
               gradient: LinearGradient(
                 begin: Alignment.centerLeft,
                 end: Alignment.centerRight,
-                colors: [AppColors.brown, imageColor],
+                colors: [bannerColor ?? AppColors.brown, imageColor],
               ),
             ),
             child: Center(
               child: Icon(Icons.checkroom,
-                  size: 90, color: Colors.white.withValues(alpha: 0.35)),
+                  size: 90, color: Colors.white.withOpacity(0.35)),
             ),
           );
 
     return ClipRRect(
       borderRadius: BorderRadius.circular(24),
       child: Container(
-        color: AppColors.brown,
-        constraints: BoxConstraints(minHeight: wide ? 360 : 0),
+        color: bannerColor ?? AppColors.brown,
+        constraints: BoxConstraints(minHeight: wide ? 380 : 0),
         child: wide
-            ? Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Expanded(flex: 6, child: text),
-                  Expanded(
-                    flex: 5,
-                    child: SizedBox(
-                      height: 380,
-                      child: picture,
-                    ),
-                  ),
-                ],
+            ? IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(flex: 6, child: text),
+                    Expanded(flex: 5, child: picture),
+                  ],
+                ),
               )
             : text,
       ),
@@ -175,31 +188,54 @@ class FeatureItem {
 }
 
 /// Dark strip with three selling points shown at the bottom of pages.
+
 class FeatureStrip extends StatelessWidget {
   final List<FeatureItem> items;
-  const FeatureStrip({super.key, required this.items});
+  final Color? backgroundColor;
+  final Color? accentColor;
+  final Color? textColor;
+
+  const FeatureStrip({
+    super.key,
+    required this.items,
+    this.backgroundColor,
+    this.accentColor,
+    this.textColor,
+  });
 
   @override
   Widget build(BuildContext context) {
     final wide = MediaQuery.of(context).size.width >= 800;
+    final foreground = textColor ?? Colors.white;
 
-    Widget tile(FeatureItem i) => Row(
+    Widget tile(FeatureItem item) => Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(i.icon, color: AppColors.accent, size: 32),
+            Icon(
+              item.icon,
+              color: accentColor ?? AppColors.accent,
+              size: 32,
+            ),
             const SizedBox(width: 14),
             Flexible(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(i.title,
-                      style: AppTheme.heading(
-                          size: 17, color: Colors.white)),
+                  Text(
+                    item.title,
+                    style: AppTheme.heading(
+                      size: 17,
+                      color: foreground,
+                    ),
+                  ),
                   const SizedBox(height: 2),
-                  Text(i.subtitle,
-                      style: TextStyle(
-                          fontSize: 12,
-                          color: Colors.white.withValues(alpha: 0.8))),
+                  Text(
+                    item.subtitle,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: foreground.withOpacity(0.8),
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -207,25 +243,39 @@ class FeatureStrip extends StatelessWidget {
         );
 
     final children = <Widget>[];
+
     for (var i = 0; i < items.length; i++) {
-      children.add(wide ? Expanded(child: Center(child: tile(items[i]))) : tile(items[i]));
+      children.add(
+        wide
+            ? Expanded(child: Center(child: tile(items[i])))
+            : tile(items[i]),
+      );
+
       if (i < items.length - 1) {
-        children.add(wide
-            ? Container(width: 1, height: 44, color: Colors.white24)
-            : const SizedBox(height: 18));
+        children.add(
+          wide
+              ? Container(width: 1, height: 44, color: Colors.white24)
+              : const SizedBox(height: 18),
+        );
       }
     }
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 26),
+      padding: const EdgeInsets.symmetric(
+        horizontal: 24,
+        vertical: 26,
+      ),
       decoration: BoxDecoration(
-        color: AppColors.dark,
+        color: backgroundColor ?? AppColors.dark,
         borderRadius: BorderRadius.circular(18),
       ),
       child: wide
           ? Row(children: children)
-          : Column(crossAxisAlignment: CrossAxisAlignment.start, children: children),
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: children,
+            ),
     );
   }
 }

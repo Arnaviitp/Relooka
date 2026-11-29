@@ -183,6 +183,38 @@ const openApiSpec = {
           200: { description: 'All user tiers refreshed' }
         }
       }
+    },
+    '/auth/login-otp/request': {
+      post: {
+        summary: 'Request a 6-digit login OTP via email or mobile number',
+        responses: {
+          200: { description: 'Login OTP dispatched' }
+        }
+      }
+    },
+    '/auth/login-otp/verify': {
+      post: {
+        summary: 'Verify login OTP and issue JWT access & refresh tokens',
+        responses: {
+          200: { description: 'Authenticated via OTP' }
+        }
+      }
+    },
+    '/ai/chat': {
+      post: {
+        summary: 'ReLooka AI fashion assistant chat grounded in live catalog',
+        responses: {
+          200: { description: 'Stylist reply and recommended listings' }
+        }
+      }
+    },
+    '/ai/virtual-try-on': {
+      post: {
+        summary: 'Generate AI Virtual Try-On fit & drape analysis for a user photo and outfit',
+        responses: {
+          200: { description: 'Virtual try-on report and preview' }
+        }
+      }
     }
   }
 };

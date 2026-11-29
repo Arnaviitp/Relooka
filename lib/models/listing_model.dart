@@ -8,7 +8,7 @@ class CapturedPhoto {
 }
 
 /// An outfit a user lists for rent. Starts as "Under review" until the
-/// verification photos are checked.
+/// verification photos and QC checks are completed.
 class OutfitListing {
   final String id;
   final String name;
@@ -19,8 +19,10 @@ class OutfitListing {
   final int deposit;
   final String description;
   final List<CapturedPhoto> photos;
+  final List<String> networkPhotos;
   final DateTime createdAt;
   final String status;
+  final Map<String, dynamic>? mlInspection;
 
   const OutfitListing({
     required this.id,
@@ -32,7 +34,50 @@ class OutfitListing {
     required this.deposit,
     required this.description,
     required this.photos,
+    this.networkPhotos = const [],
     required this.createdAt,
     this.status = 'Under review',
+    this.mlInspection,
   });
+
+  factory OutfitListing.fromBackendJson(
+    Map<String, dynamic> json, {
+    String Function(String url)? resolveMediaUrl,
+  }) {
+    final rawPhotos = (json['photos'] as List?)
+            ?.map((e) => resolveMediaUrl != null ? resolveMediaUrl(e.toString()) : e.toString())
+            .toList() ??
+        const <String>[];
+
+    final rawStatus = (json['status'] ?? 'pending_verification').toString();
+    final displayStatus = switch (rawStatus) {
+      'active' => 'Live',
+      'rented' => 'Rented',
+      'pending_verification' || 'draft' => 'Under review',
+      _ => rawStatus,
+    };
+
+    final dailyRent = (json['dailyRent'] as num?)?.round() ?? 500;
+    final retail = (json['retailPrice'] as num?)?.round() ?? dailyRent * 10;
+    final deposit = (json['deposit'] as num?)?.round() ??
+        (retail * 0.3).round().clamp(500, 10000);
+
+    return OutfitListing(
+      id: (json['_id'] ?? json['id'] ?? '').toString(),
+      name: (json['title'] ?? json['name'] ?? 'Outfit').toString(),
+      category: (json['category'] ?? 'Saree').toString(),
+      condition: (json['condition'] ?? 'Like New').toString(),
+      size: (json['size'] ?? 'M').toString(),
+      rentPerDay: dailyRent,
+      deposit: deposit,
+      description: (json['description'] ?? '').toString(),
+      photos: const [],
+      networkPhotos: rawPhotos,
+      createdAt: DateTime.tryParse((json['createdAt'] ?? '').toString()) ?? DateTime.now(),
+      status: displayStatus,
+      mlInspection: json['mlInspection'] is Map<String, dynamic>
+          ? json['mlInspection'] as Map<String, dynamic>
+          : null,
+    );
+  }
 }

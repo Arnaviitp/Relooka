@@ -28,6 +28,7 @@ router.post('/inspect-defect', optionalAuthenticate, upload.single('photo'), lis
 router.post('/', authenticate, requireCapability('lender'), listingController.createListing);
 router.post('/upload', authenticate, requireCapability('lender'), mediaUploadMiddleware, listingController.uploadMedia);
 router.get('/me/listings', authenticate, requireCapability('lender'), listingController.getMyListings);
+router.delete('/:id', authenticate, listingController.deleteListing);
 
 // Admin / Hub Staff verification & QC actions
 router.patch('/:id/verify', authenticate, requireRole('admin'), listingController.verifyListing);

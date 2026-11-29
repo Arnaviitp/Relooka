@@ -17,9 +17,27 @@ import 'package:relooka/widgets/custom_button.dart';
 import 'package:relooka/widgets/page_shell.dart';
 import 'package:relooka/widgets/payment_sheet.dart';
 
-/// Profile: ReLooka ID, order history, payment methods and my listings.
-class ProfileScreen extends StatelessWidget {
+/// Profile: ReLooka ID, Face Auth Agent verification, order history, payment
+/// methods and my listings.
+class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
+
+  @override
+  State<ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ProfileScreenState extends State<ProfileScreen> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (context.read<AuthService>().isLoggedIn) {
+        context.read<OrderProvider>().fetchOrdersAndMethods();
+        context.read<ListingProvider>().fetchMyListings();
+      }
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -87,12 +105,15 @@ class ProfileScreen extends StatelessWidget {
           label: 'Log out',
           leadingIcon: Icons.logout,
           style: CustomButtonStyle.outline,
-          onPressed: () {
+          onPressed: () async {
             final nav = Navigator.of(context);
-            context.read<AuthService>().logout();
-            context.read<OrderProvider>().clear();
-            context.read<ListingProvider>().clear();
-            context.read<CartProvider>().clear();
+            final ordersProv = context.read<OrderProvider>();
+            final listingsProv = context.read<ListingProvider>();
+            final cartProv = context.read<CartProvider>();
+            await context.read<AuthService>().logout();
+            ordersProv.clear();
+            listingsProv.clear();
+            cartProv.clear();
             nav.pushNamedAndRemoveUntil(AppRoutes.home, (_) => false);
           },
         ),
@@ -136,7 +157,26 @@ class ProfileScreen extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(u.name, style: AppTheme.heading(size: 28)),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(u.name, style: AppTheme.heading(size: 28)),
+                  const SizedBox(width: 10),
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: AppColors.accent.withOpacity(0.25),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      '${u.tier} Tier',
+                      style: const TextStyle(
+                          fontSize: 11, fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                ],
+              ),
               const SizedBox(height: 8),
               InkWell(
                 borderRadius: BorderRadius.circular(8),
@@ -232,7 +272,7 @@ class ProfileScreen extends StatelessWidget {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
-                  color: AppColors.success.withValues(alpha: 0.15),
+                  color: AppColors.success.withOpacity(0.15),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(o.status,
@@ -336,7 +376,7 @@ class ProfileScreen extends StatelessWidget {
                 onPressed: () async {
                   final provider = context.read<OrderProvider>();
                   final method = await showAddPaymentSheet(context);
-                  if (method != null) provider.addPayment(method);
+                  if (method != null) await provider.addPayment(method);
                 },
               ),
             ],
@@ -368,10 +408,10 @@ class ProfileScreen extends StatelessWidget {
                     style: TextStyle(color: AppColors.textSecondary)),
                 const SizedBox(height: 12),
                 CustomButton(
-                  label: 'Become a renter',
+                  label: 'Become a Lender',
                   style: CustomButtonStyle.outline,
                   onPressed: () => Navigator.of(context)
-                      .pushReplacementNamed(AppRoutes.renter),
+                      .pushReplacementNamed(AppRoutes.lender),
                 ),
               ],
             ),
@@ -391,9 +431,12 @@ class ProfileScreen extends StatelessWidget {
                   child: SizedBox(
                     width: 56,
                     height: 70,
-                    child: l.photos.isEmpty
-                        ? const ColoredBox(color: AppColors.border)
-                        : Image.memory(l.photos.first.bytes, fit: BoxFit.cover),
+                    child: l.photos.isNotEmpty
+                        ? Image.memory(l.photos.first.bytes, fit: BoxFit.cover)
+                        : l.networkPhotos.isNotEmpty
+                            ? Image.network(l.networkPhotos.first,
+                                fit: BoxFit.cover)
+                            : const ColoredBox(color: AppColors.border),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -423,7 +466,9 @@ class ProfileScreen extends StatelessWidget {
             ),
       ],
     );
-    }
+  }
+
+  // ---- AI Face Authentication Agent --------------------------------------
 
   Widget _faceAuthCard(BuildContext context, AppUser u) {
     if (u.isFaceAuthVerified) {
@@ -450,18 +495,23 @@ class ProfileScreen extends StatelessWidget {
                     children: [
                       Text(
                         'Government ID Verified',
-                        style: AppTheme.heading(size: 16, color: const Color(0xFF1B5E20)),
+                        style: AppTheme.heading(
+                            size: 16, color: const Color(0xFF1B5E20)),
                       ),
                       const SizedBox(width: 8),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 2),
                         decoration: BoxDecoration(
                           color: const Color(0xFFC8E6C9),
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: const Text(
                           'AI AGENT VERIFIED',
-                          style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF2E7D32)),
+                          style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFF2E7D32)),
                         ),
                       ),
                     ],
@@ -469,7 +519,8 @@ class ProfileScreen extends StatelessWidget {
                   const SizedBox(height: 4),
                   Text(
                     '${u.idType ?? "Gov ID"} · Masked Ref: ${u.maskedGovId} · YuNet & SFace Biometric Match',
-                    style: const TextStyle(fontSize: 12, color: Color(0xFF2E7D32)),
+                    style: const TextStyle(
+                        fontSize: 12, color: Color(0xFF2E7D32)),
                   ),
                 ],
               ),
@@ -484,7 +535,7 @@ class ProfileScreen extends StatelessWidget {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        border: Border.all(color: AppColors.accent.withValues(alpha: 0.5)),
+        border: Border.all(color: AppColors.accent.withOpacity(0.5)),
         borderRadius: BorderRadius.circular(16),
       ),
       child: Column(
@@ -498,7 +549,8 @@ class ProfileScreen extends StatelessWidget {
                   color: AppColors.accent,
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: const Icon(Icons.face_retouching_natural, color: Colors.black87, size: 24),
+                child: const Icon(Icons.face_retouching_natural,
+                    color: Colors.black87, size: 24),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -507,22 +559,27 @@ class ProfileScreen extends StatelessWidget {
                   children: [
                     Row(
                       children: [
-                        Text('AI Face Authentication Agent', style: AppTheme.heading(size: 17)),
+                        Text('AI Face Authentication Agent',
+                            style: AppTheme.heading(size: 17)),
                         const SizedBox(width: 8),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 6, vertical: 2),
                           decoration: BoxDecoration(
                             color: AppColors.chip,
                             borderRadius: BorderRadius.circular(8),
                           ),
-                          child: const Text('D:\\Agents', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold)),
+                          child: const Text('Biometric KYC',
+                              style: TextStyle(
+                                  fontSize: 10, fontWeight: FontWeight.bold)),
                         ),
                       ],
                     ),
                     const SizedBox(height: 2),
                     const Text(
                       'Aadhaar, Passport, Driving Licence, Voter ID · Live Anti-Spoofing',
-                      style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                      style: TextStyle(
+                          fontSize: 12, color: AppColors.textSecondary),
                     ),
                   ],
                 ),
@@ -556,6 +613,7 @@ class ProfileScreen extends StatelessWidget {
         int step = 1;
         bool consent = true;
         bool busy = false;
+        String? errMsg;
 
         return StatefulBuilder(
           builder: (context, setModalState) {
@@ -579,9 +637,11 @@ class ProfileScreen extends StatelessWidget {
                       children: [
                         Row(
                           children: [
-                            const Icon(Icons.face_retouching_natural, color: AppColors.brown),
+                            const Icon(Icons.face_retouching_natural,
+                                color: AppColors.brown),
                             const SizedBox(width: 8),
-                            Text('Face Auth Agent (D:\\Agents)', style: AppTheme.heading(size: 20)),
+                            Text('Face Auth Agent',
+                                style: AppTheme.heading(size: 20)),
                           ],
                         ),
                         IconButton(
@@ -593,36 +653,51 @@ class ProfileScreen extends StatelessWidget {
                     const SizedBox(height: 8),
                     const Text(
                       'Standalone YuNet + SFace + MiniFASNetV2 Government ID Agent',
-                      style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                      style: TextStyle(
+                          fontSize: 12, color: AppColors.textSecondary),
                     ),
                     const Divider(height: 28),
                     if (step == 1) ...[
-                      const Text('Step 1: Select Government Document', style: TextStyle(fontWeight: FontWeight.bold)),
+                      const Text('Step 1: Select Government Document',
+                          style: TextStyle(fontWeight: FontWeight.bold)),
                       const SizedBox(height: 12),
                       DropdownButtonFormField<String>(
                         value: docType,
                         decoration: InputDecoration(
                           filled: true,
                           fillColor: AppColors.surface,
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+                          border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: BorderSide.none),
                         ),
                         items: const [
-                          DropdownMenuItem(value: 'Aadhaar Card', child: Text('Aadhaar Card (UIDAI)')),
-                          DropdownMenuItem(value: 'Passport', child: Text('Passport')),
-                          DropdownMenuItem(value: 'Driving Licence', child: Text('Driving Licence')),
-                          DropdownMenuItem(value: 'Voter ID', child: Text('Voter ID (EPIC)')),
+                          DropdownMenuItem(
+                              value: 'Aadhaar Card',
+                              child: Text('Aadhaar Card (UIDAI)')),
+                          DropdownMenuItem(
+                              value: 'Passport', child: Text('Passport')),
+                          DropdownMenuItem(
+                              value: 'Driving Licence',
+                              child: Text('Driving Licence')),
+                          DropdownMenuItem(
+                              value: 'Voter ID',
+                              child: Text('Voter ID (EPIC)')),
                         ],
-                        onChanged: (v) => setModalState(() => docType = v ?? docType),
+                        onChanged: (v) =>
+                            setModalState(() => docType = v ?? docType),
                       ),
                       const SizedBox(height: 16),
                       TextField(
                         controller: idCtrl,
+                        onChanged: (_) => setModalState(() {}),
                         decoration: InputDecoration(
                           labelText: 'Last 4 Digits / Reference',
                           hintText: 'e.g. 9012',
                           filled: true,
                           fillColor: AppColors.surface,
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+                          border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: BorderSide.none),
                         ),
                       ),
                       const SizedBox(height: 16),
@@ -632,12 +707,14 @@ class ProfileScreen extends StatelessWidget {
                           Checkbox(
                             value: consent,
                             activeColor: AppColors.brown,
-                            onChanged: (v) => setModalState(() => consent = v ?? true),
+                            onChanged: (v) =>
+                                setModalState(() => consent = v ?? true),
                           ),
                           const Expanded(
                             child: Text(
                               'I grant consent for automated facial matching & temporal liveness verification. Biometrics are shredded post-matching per DPDPA 2023.',
-                              style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
+                              style: TextStyle(
+                                  fontSize: 11, color: AppColors.textSecondary),
                             ),
                           ),
                         ],
@@ -646,14 +723,13 @@ class ProfileScreen extends StatelessWidget {
                       CustomButton(
                         label: 'Proceed to Live Face Challenge',
                         expanded: true,
-                        onPressed: consent && idCtrl.text.isNotEmpty
-                            ? () {
-                                setModalState(() => step = 2);
-                              }
+                        onPressed: consent && idCtrl.text.trim().isNotEmpty
+                            ? () => setModalState(() => step = 2)
                             : null,
                       ),
                     ] else if (step == 2) ...[
-                      const Text('Step 2: Live Temporal Challenge', style: TextStyle(fontWeight: FontWeight.bold)),
+                      const Text('Step 2: Live Temporal Challenge',
+                          style: TextStyle(fontWeight: FontWeight.bold)),
                       const SizedBox(height: 12),
                       Container(
                         padding: const EdgeInsets.all(20),
@@ -669,9 +745,15 @@ class ProfileScreen extends StatelessWidget {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text('Challenge: Please Smile', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                                  Text('Challenge: Please Smile',
+                                      style: TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 16)),
                                   SizedBox(height: 2),
-                                  Text('Looking directly into the front camera', style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                                  Text('Looking directly into the front camera',
+                                      style: TextStyle(
+                                          fontSize: 12,
+                                          color: AppColors.textSecondary)),
                                 ],
                               ),
                             ),
@@ -690,35 +772,52 @@ class ProfileScreen extends StatelessWidget {
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              const Icon(Icons.face, size: 64, color: Colors.white70),
+                              const Icon(Icons.face,
+                                  size: 64, color: Colors.white70),
                               const SizedBox(height: 10),
                               Text(
-                                busy ? 'Evaluating optical flow & MiniFASNet anti-spoofing...' : 'Position face inside camera viewfinder',
-                                style: const TextStyle(color: Colors.white70, fontSize: 12),
+                                busy
+                                    ? 'Evaluating optical flow & MiniFASNet anti-spoofing...'
+                                    : 'Position face inside camera viewfinder',
+                                style: const TextStyle(
+                                    color: Colors.white70, fontSize: 12),
                               ),
                             ],
                           ),
                         ),
                       ),
+                      if (errMsg != null) ...[
+                        const SizedBox(height: 12),
+                        Text(errMsg!,
+                            style: const TextStyle(color: Colors.red)),
+                      ],
                       const SizedBox(height: 20),
                       CustomButton(
-                        label: busy ? 'Analyzing Biometrics...' : 'Capture & Verify Biometrics',
+                        label: busy
+                            ? 'Analyzing Biometrics...'
+                            : 'Capture & Verify Biometrics',
                         expanded: true,
                         loading: busy,
                         onPressed: () async {
-                          setModalState(() => busy = true);
-                          await Future.delayed(const Duration(milliseconds: 1400));
+                          setModalState(() {
+                            busy = true;
+                            errMsg = null;
+                          });
+                          final err = await context
+                              .read<AuthService>()
+                              .completeFaceAuth(
+                                idType: docType,
+                                maskedRef: idCtrl.text.trim(),
+                              );
+                          if (!context.mounted) return;
                           setModalState(() {
                             busy = false;
-                            step = 3;
+                            if (err == null) {
+                              step = 3;
+                            } else {
+                              errMsg = err;
+                            }
                           });
-                          if (context.mounted) {
-                            await context.read<AuthService>().setFaceAuthVerified(
-                              idType: docType,
-                              govId: idCtrl.text.trim().isEmpty ? 'XXXX9012' : idCtrl.text.trim(),
-                              agentVerdict: 'VERIFIED',
-                            );
-                          }
                         },
                       ),
                     ] else ...[
@@ -729,15 +828,18 @@ class ProfileScreen extends StatelessWidget {
                             const CircleAvatar(
                               radius: 36,
                               backgroundColor: Color(0xFF2E7D32),
-                              child: Icon(Icons.check, color: Colors.white, size: 40),
+                              child: Icon(Icons.check,
+                                  color: Colors.white, size: 40),
                             ),
                             const SizedBox(height: 16),
-                            Text('Identity Successfully Verified!', style: AppTheme.heading(size: 20)),
+                            Text('Identity Successfully Verified!',
+                                style: AppTheme.heading(size: 20)),
                             const SizedBox(height: 8),
                             const Text(
                               'The Face Authentication Agent matched your selfie with your government document using SFace cosine similarity and MiniFASNetV2 temporal anti-spoofing.',
                               textAlign: TextAlign.center,
-                              style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                              style: TextStyle(
+                                  fontSize: 12, color: AppColors.textSecondary),
                             ),
                             const SizedBox(height: 20),
                             CustomButton(

@@ -22,13 +22,32 @@ const listingSchema = new mongoose.Schema(
     },
     category: {
       type: String,
-      enum: ['clothes', 'pants', 'shirts', 'suits', 'watches'],
+      enum: [
+        'clothes',
+        'pants',
+        'shirts',
+        'suits',
+        'watches',
+        'Saree',
+        'Lehenga',
+        'Anarkali',
+        'Kurta Set',
+        'Sherwani',
+        'Dress',
+        'Co-ord'
+      ],
       required: true,
+      index: true
+    },
+    gender: {
+      type: String,
+      enum: ['Women', 'Men', 'Unisex'],
+      default: 'Women',
       index: true
     },
     occasionTags: {
       type: [String],
-      enum: ['prom_night', 'date_night', 'wedding', 'casual'],
+      enum: ['prom_night', 'date_night', 'wedding', 'casual', 'festive'],
       default: ['casual'],
       index: true
     },
@@ -37,19 +56,38 @@ const listingSchema = new mongoose.Schema(
       trim: true,
       default: 'Designer / Artisanal'
     },
+    fabric: {
+      type: String,
+      trim: true,
+      default: 'Silk Blend'
+    },
+    setIncludes: {
+      type: String,
+      trim: true,
+      default: 'Complete Outfit'
+    },
     size: {
       type: String,
       required: true,
       trim: true
+    },
+    sizes: {
+      type: [String],
+      default: ['S', 'M', 'L', 'XL']
     },
     color: {
       type: String,
       trim: true,
       default: 'Multi'
     },
+    colorHex: {
+      type: String,
+      trim: true,
+      default: '#7A1424'
+    },
     condition: {
       type: String,
-      enum: ['brand_new', 'like_new', 'gently_used'],
+      enum: ['brand_new', 'like_new', 'gently_used', 'well_loved', 'Like New', 'Gently Used', 'Well Loved'],
       default: 'like_new'
     },
     retailPrice: {
@@ -61,6 +99,15 @@ const listingSchema = new mongoose.Schema(
       type: Number,
       required: true,
       min: 1
+    },
+    deposit: {
+      type: Number,
+      min: 0,
+      default: null
+    },
+    mlInspection: {
+      type: mongoose.Schema.Types.Mixed,
+      default: null
     },
     // Media constraints: up to 6 photos + 1 short video
     photos: {

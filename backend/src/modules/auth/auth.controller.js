@@ -7,6 +7,8 @@ const signupSchema = z.object({
   email: z.string().email('Valid email is required'),
   phone: z.string().min(10, 'Valid phone number with at least 10 digits required'),
   password: z.string().min(6, 'Password must be at least 6 characters'),
+  pincode: z.string().optional(),
+  gender: z.string().optional(),
   captchaToken: z.string().optional(),
   role: z.enum(['user', 'delivery_agent', 'hub_staff', 'admin']).optional(),
   capabilities: z.array(z.enum(['renter', 'lender'])).optional()
@@ -15,6 +17,15 @@ const signupSchema = z.object({
 const loginSchema = z.object({
   emailOrPhone: z.string().min(3, 'Email or phone required'),
   password: z.string().min(1, 'Password required')
+});
+
+const loginOtpRequestSchema = z.object({
+  emailOrPhone: z.string().min(3, 'Email or mobile number required')
+});
+
+const loginOtpVerifySchema = z.object({
+  emailOrPhone: z.string().min(3, 'Email or mobile number required'),
+  otp: z.string().length(6, 'OTP must be 6 digits')
 });
 
 const verifyOtpSchema = z.object({
@@ -69,6 +80,26 @@ class AuthController {
       const validated = loginSchema.parse(req.body);
       const result = await authService.login(validated);
       return successResponse(res, result, 'Login successful');
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  async requestLoginOtp(req, res, next) {
+    try {
+      const validated = loginOtpRequestSchema.parse(req.body);
+      const result = await authService.requestLoginOtp(validated);
+      return successResponse(res, result, `OTP sent to ${result.channel}`);
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  async verifyLoginOtp(req, res, next) {
+    try {
+      const validated = loginOtpVerifySchema.parse(req.body);
+      const result = await authService.verifyLoginOtp(validated);
+      return successResponse(res, result, 'OTP verified. Login successful');
     } catch (err) {
       next(err);
     }

@@ -11,23 +11,35 @@ import 'package:relooka/services/auth_service.dart';
 import 'package:relooka/widgets/custom_button.dart';
 import 'package:relooka/widgets/page_shell.dart';
 
-/// Renter page: for people who rent out their own outfits. Shows their
+/// Lender page: for people who rent out their own outfits. Shows their
 /// wardrobe (every outfit they have listed) and leads to the camera-verified
 /// "List an outfit" form.
-class RenterScreen extends StatefulWidget {
-  const RenterScreen({super.key});
+class LenderScreen extends StatefulWidget {
+  const LenderScreen({super.key});
 
   @override
-  State<RenterScreen> createState() => _RenterScreenState();
+  State<LenderScreen> createState() => _LenderScreenState();
 }
 
-class _RenterScreenState extends State<RenterScreen> {
+class _LenderScreenState extends State<LenderScreen> {
   String _category = 'All';
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (context.read<AuthService>().isLoggedIn) {
+        context.read<ListingProvider>().fetchMyListings();
+      }
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthService>();
-    final all = context.watch<ListingProvider>().listings;
+    final listingProvider = context.watch<ListingProvider>();
+    final all = listingProvider.listings;
     final nav = Navigator.of(context);
 
     // Category chips only for categories present in the wardrobe.
@@ -38,14 +50,19 @@ class _RenterScreenState extends State<RenterScreen> {
         all.where((l) => active == 'All' || l.category == active).toList();
 
     return PageShell(
-      route: AppRoutes.renter,
+      route: AppRoutes.lender,
+      backgroundColor: AppColors.lendBackground,
       children: [
         HeroBanner(
-          title: 'Rent Out Your Wardrobe',
+          title: 'Lend Out Your Wardrobe',
           subtitle:
-              'Become a ReLooka renter. List outfits you rarely wear\nand earn every time someone rents them.',
+              'Become a ReLooka lender. List outfits you rarely wear\nand earn every time someone rents them.',
           buttonLabel: 'List an Outfit',
-          imageColor: AppColors.brown,
+          imageColor: AppColors.lendPrimary,
+          bannerColor: AppColors.lendPrimary,
+          accentColor: AppColors.lendAccent,
+          buttonColor: AppColors.lendAccent,
+          buttonTextColor: Colors.white,
           onPressed: () => nav.pushNamed(AppRoutes.list),
         ),
         const SizedBox(height: 32),
@@ -58,6 +75,8 @@ class _RenterScreenState extends State<RenterScreen> {
             CustomButton(
               label: 'Add outfit',
               leadingIcon: Icons.add_a_photo_outlined,
+              buttonColor: AppColors.lendPrimary,
+              textColor: Colors.white,
               onPressed: () => nav.pushNamed(AppRoutes.list),
             ),
         ]),
@@ -71,16 +90,25 @@ class _RenterScreenState extends State<RenterScreen> {
               Wrap(spacing: 12, runSpacing: 12, children: [
                 CustomButton(
                   label: 'Log in',
+                  buttonColor: AppColors.lendPrimary,
+                  textColor: Colors.white,
                   onPressed: () => nav.pushNamed(AppRoutes.login),
                 ),
                 CustomButton(
                   label: 'Create account',
                   style: CustomButtonStyle.outline,
+                  borderColor: AppColors.lendPrimary,
+                  textColor: AppColors.lendPrimary,
                   onPressed: () => nav.pushNamed(AppRoutes.register),
                 ),
               ]),
             ],
           ))
+        else if (listingProvider.loading && all.isEmpty)
+          const Padding(
+            padding: EdgeInsets.all(36),
+            child: Center(child: CircularProgressIndicator()),
+          )
         else if (all.isEmpty)
           _box(Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -92,6 +120,8 @@ class _RenterScreenState extends State<RenterScreen> {
               CustomButton(
                 label: 'List your first outfit',
                 leadingIcon: Icons.add_a_photo_outlined,
+                buttonColor: AppColors.lendPrimary,
+                textColor: Colors.white,
                 onPressed: () => nav.pushNamed(AppRoutes.list),
               ),
             ],
@@ -107,7 +137,7 @@ class _RenterScreenState extends State<RenterScreen> {
                   ChoiceChip(
                     label: Text(c),
                     selected: active == c,
-                    selectedColor: AppColors.dark,
+                    selectedColor: AppColors.lendPrimary,
                     showCheckmark: false,
                     labelStyle: TextStyle(
                         color:
@@ -150,7 +180,7 @@ class _RenterScreenState extends State<RenterScreen> {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.lendBackground,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -165,7 +195,7 @@ class _RenterScreenState extends State<RenterScreen> {
           child: Container(
             padding: const EdgeInsets.symmetric(vertical: 16),
             decoration: BoxDecoration(
-              color: AppColors.surface,
+              color: AppColors.lendSurface,
               borderRadius: BorderRadius.circular(14),
             ),
             child: Column(children: [
@@ -216,12 +246,12 @@ class _RenterScreenState extends State<RenterScreen> {
             child: Container(
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                color: AppColors.card,
+                color: AppColors.lendCard,
                 borderRadius: BorderRadius.circular(16),
               ),
               child:
                   Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Icon(s.$1, size: 30, color: AppColors.brown),
+                Icon(s.$1, size: 30, color: AppColors.lendPrimary),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Column(
@@ -254,6 +284,25 @@ class _WardrobeCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = listing;
+    Widget image;
+    if (l.photos.isNotEmpty) {
+      image = Image.memory(l.photos.first.bytes, fit: BoxFit.cover);
+    } else if (l.networkPhotos.isNotEmpty) {
+      image = Image.network(
+        l.networkPhotos.first,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => const ColoredBox(
+          color: AppColors.lendBorder,
+          child: Center(child: Icon(Icons.checkroom, size: 42)),
+        ),
+      );
+    } else {
+      image = const ColoredBox(
+        color: AppColors.lendBorder,
+        child: Center(child: Icon(Icons.checkroom, size: 42)),
+      );
+    }
+
     return InkWell(
       borderRadius: BorderRadius.circular(16),
       onTap: onTap,
@@ -268,9 +317,7 @@ class _WardrobeCard extends StatelessWidget {
           children: [
             Expanded(
               child: Stack(fit: StackFit.expand, children: [
-                l.photos.isEmpty
-                    ? const ColoredBox(color: AppColors.border)
-                    : Image.memory(l.photos.first.bytes, fit: BoxFit.cover),
+                image,
                 Positioned(
                   top: 10,
                   left: 10,
@@ -312,8 +359,7 @@ class _WardrobeCard extends StatelessWidget {
   }
 }
 
-/// Bottom sheet with every photo of an outfit, its details and a remove
-/// button.
+/// Bottom sheet with every photo of an outfit, its details and a remove button.
 class _WardrobeDetail extends StatefulWidget {
   final OutfitListing listing;
   const _WardrobeDetail({required this.listing});
@@ -344,7 +390,7 @@ class _WardrobeDetailState extends State<_WardrobeDetail> {
       ),
     );
     if (ok == true) {
-      provider.remove(widget.listing.id);
+      await provider.remove(widget.listing.id);
       nav.pop();
     }
   }
@@ -352,6 +398,9 @@ class _WardrobeDetailState extends State<_WardrobeDetail> {
   @override
   Widget build(BuildContext context) {
     final l = widget.listing;
+    final photoCount =
+        l.photos.isNotEmpty ? l.photos.length : l.networkPhotos.length;
+
     Widget row(String k, String v) => Padding(
           padding: const EdgeInsets.symmetric(vertical: 4),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -376,37 +425,43 @@ class _WardrobeDetailState extends State<_WardrobeDetail> {
                   onPressed: () => Navigator.pop(context)),
             ]),
             const SizedBox(height: 12),
-            SizedBox(
-              height: 320,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(14),
-                child: Stack(children: [
-                  PageView.builder(
-                    itemCount: l.photos.length,
-                    onPageChanged: (i) => setState(() => _page = i),
-                    itemBuilder: (_, i) => SizedBox.expand(
-                        child:
-                            Image.memory(l.photos[i].bytes, fit: BoxFit.cover)),
-                  ),
-                  Positioned(
-                    left: 12,
-                    bottom: 12,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: Colors.black54,
-                        borderRadius: BorderRadius.circular(10),
+            if (photoCount > 0)
+              SizedBox(
+                height: 320,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(14),
+                  child: Stack(children: [
+                    PageView.builder(
+                      itemCount: photoCount,
+                      onPageChanged: (i) => setState(() => _page = i),
+                      itemBuilder: (_, i) => SizedBox.expand(
+                        child: l.photos.isNotEmpty
+                            ? Image.memory(l.photos[i].bytes, fit: BoxFit.cover)
+                            : Image.network(l.networkPhotos[i],
+                                fit: BoxFit.cover),
                       ),
-                      child: Text(
-                          '${l.photos[_page].angle}  ·  ${_page + 1}/${l.photos.length}',
-                          style: const TextStyle(
-                              color: Colors.white, fontSize: 12)),
                     ),
-                  ),
-                ]),
+                    Positioned(
+                      left: 12,
+                      bottom: 12,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: Colors.black54,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Text(
+                            l.photos.isNotEmpty
+                                ? '${l.photos[_page].angle}  ·  ${_page + 1}/$photoCount'
+                                : 'Photo ${_page + 1}/$photoCount',
+                            style: const TextStyle(
+                                color: Colors.white, fontSize: 12)),
+                      ),
+                    ),
+                  ]),
+                ),
               ),
-            ),
             const SizedBox(height: 16),
             row('Listing ID', l.id),
             row('Status', l.status),
@@ -415,6 +470,11 @@ class _WardrobeDetailState extends State<_WardrobeDetail> {
             row('Condition', l.condition),
             row('Rent', '${rupees(l.rentPerDay)} / day'),
             row('Deposit', '${rupees(l.deposit)} (refundable)'),
+            if (l.mlInspection != null)
+              row(
+                'AI Quality',
+                'Grade ${l.mlInspection!['grade'] ?? 'A'} (${l.mlInspection!['quality_score'] ?? 95}/100)',
+              ),
             if (l.description.isNotEmpty) row('Description', l.description),
             const SizedBox(height: 18),
             CustomButton(

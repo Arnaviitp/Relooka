@@ -13,9 +13,37 @@ class UserController {
 
   async updateProfile(req, res, next) {
     try {
-      const { name, fcmToken } = req.body;
-      const user = await userService.updateProfile(req.user.id, { name, fcmToken });
+      const { name, fcmToken, pincode, gender } = req.body;
+      const user = await userService.updateProfile(req.user.id, { name, fcmToken, pincode, gender });
       return successResponse(res, user, 'Profile updated successfully');
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  async getPaymentMethods(req, res, next) {
+    try {
+      const methods = await userService.getPaymentMethods(req.user.id);
+      return successResponse(res, methods, 'Saved payment methods retrieved');
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  async addPaymentMethod(req, res, next) {
+    try {
+      const { type, label } = req.body;
+      const method = await userService.addPaymentMethod(req.user.id, { type, label });
+      return successResponse(res, method, 'Payment method added', 201);
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  async removePaymentMethod(req, res, next) {
+    try {
+      const methods = await userService.removePaymentMethod(req.user.id, req.params.methodId);
+      return successResponse(res, methods, 'Payment method removed');
     } catch (err) {
       next(err);
     }

@@ -167,7 +167,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
               top: 14,
               right: 14,
               child: CircleAvatar(
-                backgroundColor: Colors.white.withValues(alpha: 0.9),
+                backgroundColor: Colors.white.withOpacity(0.9),
                 child: IconButton(
                   icon: Icon(_liked ? Icons.favorite : Icons.favorite_border,
                       color: _liked ? AppColors.maroon : AppColors.dark),
@@ -214,7 +214,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   Widget _arrow(IconData icon, VoidCallback onTap) => Center(
         child: CircleAvatar(
           radius: 18,
-          backgroundColor: Colors.white.withValues(alpha: 0.9),
+          backgroundColor: Colors.white.withOpacity(0.9),
           child: IconButton(
             padding: EdgeInsets.zero,
             icon: Icon(icon, size: 22),
@@ -226,9 +226,9 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   // ---- Info column --------------------------------------------------------
 
   Widget _info(bool wide) {
-    const perks = Column(
+    final perks = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
+      children: const [
         _Perk(Icons.autorenew, 'Flexible Rental', 'Wear, return, repeat'),
         _Perk(Icons.verified_user_outlined, 'Secure & Hygienic',
             'Professionally cleaned'),
@@ -243,7 +243,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(14),
       ),
-      child: const Row(children: [
+      child: Row(children: const [
         Icon(Icons.circle, size: 12, color: AppColors.success),
         SizedBox(width: 10),
         Column(
@@ -313,6 +313,19 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
             ),
         ]),
         const SizedBox(height: 26),
+          CustomButton(
+            label: 'Try It On',
+            leadingIcon: Icons.camera_alt_outlined,
+            style: CustomButtonStyle.outline,
+            expanded: true,
+            onPressed: () {
+              Navigator.of(context).pushNamed(
+                AppRoutes.virtualTryOn,
+                arguments: p,
+              );
+            },
+          ),
+        const SizedBox(height: 12),
         CustomButton(
           label: 'Rent Now',
           expanded: true,
@@ -515,7 +528,7 @@ class _Chip extends StatelessWidget {
             EdgeInsets.symmetric(horizontal: wide ? 28 : 22, vertical: 11),
         decoration: BoxDecoration(
           color:
-              selected ? AppColors.dark.withValues(alpha: 0.06) : AppColors.surface,
+              selected ? AppColors.dark.withOpacity(0.06) : AppColors.surface,
           border: Border.all(
               color: selected ? AppColors.dark : AppColors.border,
               width: selected ? 1.6 : 1),

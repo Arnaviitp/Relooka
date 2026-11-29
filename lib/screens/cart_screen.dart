@@ -23,17 +23,34 @@ class CartScreen extends StatefulWidget {
 
 class _CartScreenState extends State<CartScreen> {
   String? _selectedMethodId;
+  bool _placing = false;
 
   Future<void> _addMethod() async {
     final orders = context.read<OrderProvider>();
     final method = await showAddPaymentSheet(context);
     if (method == null) return;
-    orders.addPayment(method);
-    setState(() => _selectedMethodId = method.id);
+    await orders.addPayment(method);
+    if (!mounted) return;
+    if (orders.methods.isNotEmpty) {
+      setState(() => _selectedMethodId = orders.methods.last.id);
+    }
   }
 
-  void _checkout(CartProvider cart, OrderProvider orders, PaymentMethod method) {
-    final order = orders.placeOrder(cart, method);
+  Future<void> _checkout(
+    CartProvider cart,
+    OrderProvider orders,
+    PaymentMethod method,
+    String? pincode,
+  ) async {
+    if (_placing) return;
+    setState(() => _placing = true);
+    final order = await orders.placeOrderAsync(
+      cart,
+      method,
+      pincode: pincode,
+    );
+    if (!mounted) return;
+    setState(() => _placing = false);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text('Order ${order.id} placed. Thank you!')),
     );
@@ -208,9 +225,10 @@ class _CartScreenState extends State<CartScreen> {
         CustomButton(
           label: selected == null ? 'Select a payment method' : 'Place Order',
           expanded: true,
+          loading: _placing,
           onPressed: selected == null
               ? null
-              : () => _checkout(cart, orders, selected!),
+              : () => _checkout(cart, orders, selected!, auth.user?.pincode),
         ),
     ]);
   }

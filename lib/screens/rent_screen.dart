@@ -41,16 +41,32 @@ class _RentScreenState extends State<RentScreen> {
   ];
   static const _sizes = ['XS', 'S', 'M', 'L', 'XL'];
   static const _durations = [1, 3, 7, 14];
-  static const _bounds = RangeValues(300, 2000);
+  static const _bounds = RangeValues(300, 3000);
   static const _collections = [
-    _Collection('Wedding & Festive', 'Lehenga', Icons.diamond_outlined,
-        Color(0xFF8B1A2B)),
-    _Collection('Traditional Wear', 'Saree', Icons.spa_outlined,
-        Color(0xFFD9C3A0)),
-    _Collection('Casual Ethnic', 'Kurta Set', Icons.dry_cleaning_outlined,
-        Color(0xFFE2C9A8)),
-    _Collection("Men's Collection", 'Sherwani', Icons.person_outline,
-        Color(0xFFCDBBA2)),
+    _Collection(
+      'Wedding & Festive',
+      'Lehenga',
+      Icons.diamond_outlined,
+      Color(0xFF527A56),
+    ),
+    _Collection(
+      'Traditional Wear',
+      'Saree',
+      Icons.spa_outlined,
+      Color(0xFF719873),
+    ),
+    _Collection(
+      'Casual Ethnic',
+      'Kurta Set',
+      Icons.dry_cleaning_outlined,
+      Color(0xFFA5B99B),
+    ),
+    _Collection(
+      "Men's Collection",
+      'Sherwani',
+      Icons.person_outline,
+      Color(0xFF3F6548),
+    ),
   ];
 
   late final Future<List<Product>> _future;
@@ -123,14 +139,19 @@ class _RentScreenState extends State<RentScreen> {
 
     return PageShell(
       route: AppRoutes.rent,
+      backgroundColor: AppColors.rentBackground,
       children: [
         HeroBanner(
           title: 'Rent Your Next Look',
           subtitle:
               'Wear something special without buying it.\nDiscover outfits for every occasion.',
           buttonLabel: 'Browse Rentals',
-          imageColor: AppColors.maroon,
-          onPressed: () {},
+          imageColor: AppColors.rentPrimary,
+          bannerColor: AppColors.rentPrimary,
+          accentColor: AppColors.rentAccent,
+          buttonColor: AppColors.rentAccent,
+          buttonTextColor: Colors.white,
+          onPressed: _clearAll,
         ),
         const SizedBox(height: 32),
         const SectionTitle('Explore Rental Collections'),
@@ -171,8 +192,8 @@ class _RentScreenState extends State<RentScreen> {
                   child: ExpansionTile(
                     title: const Text('Filter',
                         style: TextStyle(fontWeight: FontWeight.w700)),
-                    collapsedBackgroundColor: AppColors.surface,
-                    backgroundColor: AppColors.surface,
+                    collapsedBackgroundColor: AppColors.rentSurface,
+                    backgroundColor: AppColors.rentSurface,
                     childrenPadding: const EdgeInsets.all(16),
                     children: [_filterBody()],
                   ),
@@ -184,14 +205,28 @@ class _RentScreenState extends State<RentScreen> {
           },
         ),
         const SizedBox(height: 32),
-        const FeatureStrip(items: [
-          FeatureItem(Icons.event_available_outlined, 'Flexible Rentals',
-              'Choose the duration that fits you'),
-          FeatureItem(Icons.verified_user_outlined, 'Quality Assured',
-              'Clean, well-maintained outfits'),
-          FeatureItem(Icons.eco_outlined, 'Sustainable Fashion',
-              'Look good while reducing waste'),
-        ]),
+        const FeatureStrip(
+          backgroundColor: AppColors.rentPrimary,
+          accentColor: AppColors.rentAccent,
+          textColor: Colors.white,
+          items: [
+            FeatureItem(
+              Icons.event_available_outlined,
+              'Flexible Rentals',
+              'Choose the duration that fits you',
+            ),
+            FeatureItem(
+              Icons.verified_user_outlined,
+              'Quality Assured',
+              'Clean, well-maintained outfits',
+            ),
+            FeatureItem(
+              Icons.eco_outlined,
+              'Sustainable Fashion',
+              'Look good while reducing waste',
+            ),
+          ],
+        ),
       ],
     );
   }
@@ -216,7 +251,7 @@ class _RentScreenState extends State<RentScreen> {
                 child: Container(
                   height: 120,
                   decoration: BoxDecoration(
-                    color: AppColors.card,
+                    color: AppColors.rentCard,
                     borderRadius: BorderRadius.circular(16),
                   ),
                   clipBehavior: Clip.antiAlias,
@@ -226,7 +261,7 @@ class _RentScreenState extends State<RentScreen> {
                         width: double.infinity,
                         color: t.color,
                         child: Icon(Icons.checkroom,
-                            size: 36, color: Colors.white.withValues(alpha: 0.5)),
+                            size: 36, color: Colors.white.withOpacity(0.5)),
                       ),
                     ),
                     Padding(
@@ -307,6 +342,9 @@ class _RentScreenState extends State<RentScreen> {
               itemBuilder: (_, i) => ProductCard(
                 product: visible[i],
                 priceLabel: _priceLabel(visible[i]),
+                cardColor: AppColors.rentCard,
+                favoriteIconColor: AppColors.rentPrimary,
+                favoriteActiveColor: AppColors.rentPrimary,
                 onTap: () => Navigator.of(context)
                     .pushNamed(AppRoutes.product, arguments: visible[i]),
               ),
@@ -330,7 +368,7 @@ class _RentScreenState extends State<RentScreen> {
               height: 40,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: selected ? AppColors.dark : AppColors.surface,
+                color: selected ? AppColors.lendPrimary : AppColors.lendSurface,
                 borderRadius: BorderRadius.circular(10),
               ),
               child: child,
@@ -378,7 +416,14 @@ class _RentScreenState extends State<RentScreen> {
               ? MainAxisAlignment.spaceBetween
               : MainAxisAlignment.end,
           children: [
-            if (showHeader) Text('Filter', style: AppTheme.heading(size: 20)),
+            if (showHeader)
+              Flexible(
+                child: Text(
+                  'Filter',
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTheme.heading(size: 20),
+                ),
+              ),
             TextButton(
               onPressed: _clearAll,
               child: const Text('Clear All',
@@ -435,8 +480,8 @@ class _RentScreenState extends State<RentScreen> {
             values: _range,
             min: _bounds.start,
             max: _bounds.end,
-            activeColor: AppColors.accent,
-            inactiveColor: AppColors.border,
+            activeColor: AppColors.rentAccent,
+            inactiveColor: AppColors.rentBorder,
             onChanged: (v) => _changed(() => _range = v),
           ),
           Text('₹${_range.start.round()} – ₹${_range.end.round()}',

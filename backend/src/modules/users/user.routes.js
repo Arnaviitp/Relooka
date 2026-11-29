@@ -11,6 +11,9 @@ router.put('/me/capabilities', authenticate, userController.updateCapabilities);
 router.get('/me/tier', authenticate, userController.getTierInfo);
 router.get('/me/cart', authenticate, userController.getCartView);
 router.get('/me/info', authenticate, userController.getUserInfo);
+router.get('/me/payment-methods', authenticate, userController.getPaymentMethods);
+router.post('/me/payment-methods', authenticate, userController.addPaymentMethod);
+router.delete('/me/payment-methods/:methodId', authenticate, userController.removePaymentMethod);
 
 // ID Verification submission (Legacy / manual)
 router.post('/me/id-verification', authenticate, userController.submitIdVerification);

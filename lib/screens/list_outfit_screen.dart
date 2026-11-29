@@ -47,6 +47,7 @@ class _ListOutfitScreenState extends State<ListOutfitScreen> {
   String _size = 'M';
   List<CapturedPhoto> _photos = [];
   String? _photoError;
+  bool _busy = false;
 
   @override
   void dispose() {
@@ -78,10 +79,14 @@ class _ListOutfitScreenState extends State<ListOutfitScreen> {
         ? null
         : 'Capture at least ${CameraCaptureScreen.minPhotos} photos from '
             'different angles to verify your outfit.');
-    if (!formOk || !photosOk) return;
+    if (!formOk || !photosOk || _busy) return;
 
+    final auth = context.read<AuthService>();
     final listings = context.read<ListingProvider>();
-    final listing = listings.add(
+    setState(() => _busy = true);
+
+    await auth.ensureLenderCapability();
+    final listing = await listings.createListing(
       name: _name.text.trim(),
       category: _category,
       condition: _condition,
@@ -90,7 +95,11 @@ class _ListOutfitScreenState extends State<ListOutfitScreen> {
       deposit: int.parse(_deposit.text.trim()),
       description: _desc.text.trim(),
       photos: _photos,
+      pincode: auth.user?.pincode,
     );
+
+    if (!mounted) return;
+    setState(() => _busy = false);
 
     _formKey.currentState!.reset();
     _name.clear();
@@ -99,21 +108,27 @@ class _ListOutfitScreenState extends State<ListOutfitScreen> {
     _desc.clear();
     setState(() => _photos = []);
 
+    final grade = listing.mlInspection?['grade']?.toString();
+    final score = listing.mlInspection?['quality_score']?.toString();
+    final aiNote = grade != null && score != null
+        ? '\n\nAI Quality Check: Grade $grade ($score/100).'
+        : '';
+
     await showDialog<void>(
       context: context,
       builder: (dialog) => AlertDialog(
         title: const Text('Listing submitted'),
         content: Text(
-            '${listing.name} (${listing.id}) is now under review. We will '
-            'check your ${listing.photos.length} verification photos before '
-            'it goes live.'),
+          '${listing.name} (${listing.id}) is now under review. We will '
+          'check your verification photos before it goes live.$aiNote',
+        ),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(dialog), child: const Text('Done')),
           TextButton(
             onPressed: () {
               Navigator.pop(dialog);
-              Navigator.of(context).pushReplacementNamed(AppRoutes.renter);
+              Navigator.of(context).pushReplacementNamed(AppRoutes.lender);
             },
             child: const Text('View my listings'),
           ),
@@ -127,7 +142,7 @@ class _ListOutfitScreenState extends State<ListOutfitScreen> {
     final auth = context.watch<AuthService>();
 
     return PageShell(
-      route: AppRoutes.renter,
+      route: AppRoutes.lender,
       children: [
         const SectionTitle('List Your Outfit for Rent'),
         Center(
@@ -251,12 +266,13 @@ class _ListOutfitScreenState extends State<ListOutfitScreen> {
               leadingIcon: Icons.photo_camera_outlined,
               style: CustomButtonStyle.outline,
               expanded: true,
-              onPressed: _openCamera,
+              onPressed: _busy ? null : _openCamera,
             ),
             const SizedBox(height: 22),
             CustomButton(
               label: 'Submit Listing',
               expanded: true,
+              loading: _busy,
               onPressed: _submit,
             ),
           ],

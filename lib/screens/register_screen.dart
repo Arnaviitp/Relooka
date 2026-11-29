@@ -6,6 +6,8 @@ import 'package:relooka/core/app_colors.dart';
 import 'package:relooka/core/app_routes.dart';
 import 'package:relooka/core/app_theme.dart';
 import 'package:relooka/core/validators.dart';
+import 'package:relooka/providers/listing_provider.dart';
+import 'package:relooka/providers/order_provider.dart';
 import 'package:relooka/services/auth_service.dart';
 import 'package:relooka/widgets/brand_logo.dart';
 import 'package:relooka/widgets/custom_button.dart';
@@ -67,6 +69,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
     if (!okForm || _gender == null) return;
 
     final auth = context.read<AuthService>();
+    final orders = context.read<OrderProvider>();
+    final listings = context.read<ListingProvider>();
     final nav = Navigator.of(context);
     final messenger = ScaffoldMessenger.of(context);
     setState(() {
@@ -83,16 +87,23 @@ class _RegisterScreenState extends State<RegisterScreen> {
       gender: _gender!,
     );
     if (!mounted) return;
-    setState(() {
-      _busy = false;
-      _error = error;
-    });
     if (error == null) {
+      await Future.wait([
+        orders.fetchOrdersAndMethods(),
+        listings.fetchMyListings(),
+      ]);
+      if (!mounted) return;
+      setState(() => _busy = false);
       messenger.showSnackBar(SnackBar(
         content: Text(
             'Welcome to ReLooka! Your ID is ${auth.user?.reLookaId ?? ''}'),
       ));
       nav.pushNamedAndRemoveUntil(AppRoutes.home, (_) => false);
+    } else {
+      setState(() {
+        _busy = false;
+        _error = error;
+      });
     }
   }
 
@@ -113,15 +124,20 @@ class _RegisterScreenState extends State<RegisterScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Center(child: BrandLogo(size: 34)),
+                  const Center(
+                    child: BrandLogo(
+                      width: 160,
+                      height: 90,
+                    ),
+                  ),
                   const SizedBox(height: 18),
                   Text('Create your account',
                       style: AppTheme.heading(size: 26)),
                   const SizedBox(height: 6),
-                  Text('Step ${_step + 1} of 2 · '
+                  Text(
+                      'Step ${_step + 1} of 2 · '
                       '${_step == 0 ? 'Your details' : 'Location & gender'}',
-                      style:
-                          const TextStyle(color: AppColors.textSecondary)),
+                      style: const TextStyle(color: AppColors.textSecondary)),
                   const SizedBox(height: 12),
                   _progress(),
                   const SizedBox(height: 22),

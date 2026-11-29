@@ -9,6 +9,35 @@ const { captchaAdapter } = require('../../core/adapters/captcha.adapter');
 
 class AuthService {
   /**
+   * Normalize phone lookup candidates (+91XXXXXXXXXX or XXXXXXXXXX)
+   */
+  _phoneFilter(rawPhone) {
+    const cleaned = String(rawPhone || '').trim().replace(/\s+/g, '');
+    const digits = cleaned.replace(/^\+91/, '');
+    const candidates = Array.from(new Set([cleaned, digits, `+91${digits}`].filter(Boolean)));
+    return { phone: { $in: candidates } };
+  }
+
+  _serializeUser(user) {
+    return {
+      id: user._id,
+      name: user.name,
+      email: user.email,
+      phone: user.phone,
+      pincode: user.pincode || '',
+      gender: user.gender || '',
+      reLookaId: user.reLookaId || `RLK-${user._id.toString().slice(-6).toUpperCase()}`,
+      role: user.role,
+      capabilities: user.capabilities,
+      emailVerified: user.emailVerified,
+      phoneVerified: user.phoneVerified,
+      tier: user.tier,
+      idVerification: user.idVerification || { status: 'not_submitted' },
+      savedPaymentMethods: user.savedPaymentMethods || []
+    };
+  }
+
+  /**
    * Helper to sign JWT tokens
    */
   _generateTokens(user) {
@@ -30,7 +59,17 @@ class AuthService {
     return { accessToken, refreshToken };
   }
 
-  async signup({ name, email, phone, password, captchaToken, role = 'user', capabilities = ['renter'] }) {
+  async signup({
+    name,
+    email,
+    phone,
+    password,
+    pincode = '',
+    gender = '',
+    captchaToken,
+    role = 'user',
+    capabilities = ['renter', 'lender']
+  }) {
     // 1. Verify Captcha (Bypass or Cloudflare Turnstile)
     const captchaResult = await captchaAdapter.verify(captchaToken);
     if (!captchaResult.success) {
@@ -42,7 +81,7 @@ class AuthService {
 
     // 2. Check for duplicate email or phone
     const existing = await User.findOne({
-      $or: [{ email: normalizedEmail }, { phone: normalizedPhone }]
+      $or: [{ email: normalizedEmail }, this._phoneFilter(normalizedPhone)]
     });
 
     if (existing) {
@@ -62,9 +101,11 @@ class AuthService {
       name: name.trim(),
       email: normalizedEmail,
       phone: normalizedPhone,
+      pincode: String(pincode || '').trim(),
+      gender: String(gender || '').trim(),
       password,
       role: ['delivery_agent', 'hub_staff', 'admin'].includes(role) ? role : 'user',
-      capabilities: capabilities || ['renter'],
+      capabilities: capabilities && capabilities.length ? capabilities : ['renter', 'lender'],
       emailOtp: {
         hash: hashToken(emailOtp),
         expiresAt: otpExpiry
@@ -95,16 +136,7 @@ class AuthService {
     await user.save();
 
     return {
-      user: {
-        id: user._id,
-        name: user.name,
-        email: user.email,
-        phone: user.phone,
-        role: user.role,
-        capabilities: user.capabilities,
-        emailVerified: user.emailVerified,
-        phoneVerified: user.phoneVerified
-      },
+      user: this._serializeUser(user),
       tokens,
       // For dev / test convenience when dev bypass is active
       ...(env.NODE_ENV !== 'production' ? { devOtps: { emailOtp, phoneOtp } } : {})
@@ -212,7 +244,7 @@ class AuthService {
   async login({ emailOrPhone, password }) {
     const input = emailOrPhone.trim();
     const isEmail = input.includes('@');
-    const filter = isEmail ? { email: input.toLowerCase() } : { phone: input };
+    const filter = isEmail ? { email: input.toLowerCase() } : this._phoneFilter(input);
 
     const user = await User.findOne(filter).select('+password +refreshTokenHash');
     if (!user) {
@@ -229,17 +261,94 @@ class AuthService {
     await user.save();
 
     return {
-      user: {
-        id: user._id,
-        name: user.name,
-        email: user.email,
-        phone: user.phone,
-        role: user.role,
-        capabilities: user.capabilities,
-        emailVerified: user.emailVerified,
-        phoneVerified: user.phoneVerified,
-        tier: user.tier
-      },
+      user: this._serializeUser(user),
+      tokens
+    };
+  }
+
+  async requestLoginOtp({ emailOrPhone }) {
+    const input = String(emailOrPhone || '').trim();
+    const isEmail = input.includes('@');
+    const filter = isEmail ? { email: input.toLowerCase() } : this._phoneFilter(input);
+
+    const user = await User.findOne(filter);
+    if (!user) {
+      throw new AppError(
+        isEmail
+          ? 'No account found for this email address. Please sign up first.'
+          : 'No account found for this mobile number. Please sign up first.',
+        404,
+        'USER_NOT_FOUND'
+      );
+    }
+
+    const otp = generateOtp();
+    const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
+    user.loginOtp = {
+      hash: hashToken(otp),
+      expiresAt,
+      channel: isEmail ? 'email' : 'phone'
+    };
+    await user.save();
+
+    if (isEmail) {
+      await mailAdapter.sendMail({
+        to: user.email,
+        subject: 'Your ReLooka Login OTP',
+        text: `Your ReLooka one-time login code is: ${otp}. Valid for 10 minutes.`,
+        html: `<h2>ReLooka Sign In</h2><p>Your one-time login code is: <strong>${otp}</strong></p><p>Valid for 10 minutes.</p>`
+      });
+    } else {
+      await smsAdapter.sendSms({
+        to: user.phone,
+        message: `ReLooka Login OTP: ${otp}. Valid for 10 minutes.`
+      });
+    }
+
+    return {
+      sent: true,
+      channel: isEmail ? 'email' : 'phone',
+      identifier: isEmail ? user.email : user.phone,
+      expiresInSeconds: 600,
+      ...(env.NODE_ENV !== 'production' ? { devOtp: otp } : {})
+    };
+  }
+
+  async verifyLoginOtp({ emailOrPhone, otp }) {
+    const input = String(emailOrPhone || '').trim();
+    const isEmail = input.includes('@');
+    const filter = isEmail ? { email: input.toLowerCase() } : this._phoneFilter(input);
+
+    const user = await User.findOne(filter).select('+loginOtp.hash +loginOtp.expiresAt +loginOtp.channel +refreshTokenHash');
+    if (!user) {
+      throw new AppError('User not found', 404, 'USER_NOT_FOUND');
+    }
+
+    if (!user.loginOtp || !user.loginOtp.hash) {
+      throw new AppError('No pending login OTP found. Please request a new code.', 400, 'NO_OTP_FOUND');
+    }
+
+    if (new Date() > new Date(user.loginOtp.expiresAt)) {
+      throw new AppError('Login OTP has expired. Please request a new code.', 400, 'OTP_EXPIRED');
+    }
+
+    if (hashToken(String(otp || '').trim()) !== user.loginOtp.hash) {
+      throw new AppError('Invalid verification code. Please check and try again.', 400, 'INVALID_OTP');
+    }
+
+    if (user.loginOtp.channel === 'email') {
+      user.emailVerified = true;
+    } else {
+      user.phoneVerified = true;
+    }
+    user.loginOtp = undefined;
+
+    const tokens = this._generateTokens(user);
+    user.refreshTokenHash = hashToken(tokens.refreshToken);
+    await user.save();
+
+    return {
+      user: this._serializeUser(user),
       tokens
     };
   }
