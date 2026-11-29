@@ -12,6 +12,9 @@ dependencies:
   provider: ^6.1.2
   google_fonts: ^6.2.1
   camera: ^0.11.0
+  image_picker: ^1.2.0
+  http: ^1.2.2
+  web: ^1.1.0
 
 dev_dependencies:
   flutter_test:

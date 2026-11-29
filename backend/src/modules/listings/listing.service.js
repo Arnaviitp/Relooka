@@ -21,10 +21,20 @@ class ListingService {
     }
 
     // Assign nearest partner laundry hub
-    const hub = await hubService.findAvailableHub(data.pickupAddress?.pincode);
+    const pickupAddress = data.pickupAddress || {
+      street: 'Registered User Address',
+      city: 'Mumbai',
+      pincode: lender.pincode || '400050'
+    };
+    const hub = await hubService.findAvailableHub(pickupAddress.pincode);
 
     const listing = new Listing({
       ...data,
+      description: (data.description || '').trim() || 'Carefully maintained ethnic wear outfit.',
+      occasionTags: data.occasionTags && data.occasionTags.length ? data.occasionTags : ['casual'],
+      retailPrice: data.retailPrice || Math.max(data.dailyRent * 10, (data.deposit || 1500) * 3),
+      sizes: data.sizes && data.sizes.length ? data.sizes : [data.size],
+      pickupAddress,
       lenderId,
       assignedHubId: hub ? hub._id : null,
       status: 'pending_verification'
@@ -76,6 +86,7 @@ class ListingService {
   async getListings({
     category,
     occasion,
+    gender,
     minRent,
     maxRent,
     city,
@@ -85,9 +96,10 @@ class ListingService {
     limit = 20
   } = {}) {
     const filter = {};
-    if (status) filter.status = status;
+    if (status && status !== 'all') filter.status = status;
     if (category) filter.category = category;
     if (occasion) filter.occasionTags = occasion;
+    if (gender) filter.gender = gender;
     if (city) filter['pickupAddress.city'] = new RegExp(city, 'i');
     if (minRent || maxRent) {
       filter.dailyRent = {};
@@ -98,7 +110,9 @@ class ListingService {
       filter.$or = [
         { title: new RegExp(search, 'i') },
         { description: new RegExp(search, 'i') },
-        { brand: new RegExp(search, 'i') }
+        { brand: new RegExp(search, 'i') },
+        { category: new RegExp(search, 'i') },
+        { fabric: new RegExp(search, 'i') }
       ];
     }
 
@@ -136,7 +150,20 @@ class ListingService {
   }
 
   async getLenderListings(lenderId) {
-    return Listing.find({ lenderId }).sort({ createdAt: -1 });
+    return Listing.find({ lenderId, status: { $ne: 'inactive' } }).sort({ createdAt: -1 });
+  }
+
+  async deleteListing(listingId, actorId, actorRole) {
+    const listing = await Listing.findById(listingId);
+    if (!listing) {
+      throw new AppError('Listing not found', 404, 'LISTING_NOT_FOUND');
+    }
+    if (String(listing.lenderId) !== String(actorId) && actorRole !== 'admin') {
+      throw new AppError('Only the listing owner or admin can remove this listing', 403, 'FORBIDDEN');
+    }
+    listing.status = 'inactive';
+    await listing.save();
+    return { id: listing._id, status: listing.status };
   }
 
   /**

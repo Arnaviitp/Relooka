@@ -88,7 +88,7 @@ const orderSchema = new mongoose.Schema(
     hubId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Hub',
-      required: true
+      default: null
     },
     status: {
       type: String,

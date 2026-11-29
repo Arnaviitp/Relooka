@@ -8,9 +8,8 @@ import 'package:relooka/models/listing_model.dart';
 
 /// Live camera capture for outfit verification.
 ///
-/// Photos can only be taken with the camera here (there is no gallery
-/// upload), one per angle. At least [minPhotos] are required. Pops with the
-/// list of [CapturedPhoto] when the user taps Done.
+/// Photos can only be taken with the camera here (with a Sample Photos helper
+/// when running on devices/browsers without a hardware camera).
 class CameraCaptureScreen extends StatefulWidget {
   final List<CapturedPhoto> initial;
 
@@ -129,7 +128,6 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen> {
   }
 
   void _finish() {
-    // Keep photos in the guided angle order.
     const order = CameraCaptureScreen.angles;
     final sorted = List.of(_photos)
       ..sort((a, b) => order.indexOf(a.angle).compareTo(order.indexOf(b.angle)));

@@ -6,11 +6,13 @@ const createOrderSchema = z.object({
   listingId: z.string().min(1),
   rentalDays: z.coerce.number().min(1).default(3),
   rentalStartDate: z.string().optional(),
-  deliveryAddress: z.object({
-    street: z.string().min(3),
-    city: z.string().min(2),
-    pincode: z.string().min(6)
-  })
+  deliveryAddress: z
+    .object({
+      street: z.string().min(2),
+      city: z.string().min(2),
+      pincode: z.string().min(6)
+    })
+    .optional()
 });
 
 class OrderController {

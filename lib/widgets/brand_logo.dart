@@ -6,48 +6,68 @@ import 'package:relooka/core/app_colors.dart';
 import 'package:relooka/core/app_theme.dart';
 
 /// "ReLooka" wordmark where the two o's are drawn as one infinity sign.
+/// Supports both fixed [width]/[height] boxes (from the latest UI) and [size].
 class BrandLogo extends StatelessWidget {
-  final double size;
+  final double? width;
+  final double? height;
+  final double? size;
   final Color textColor;
 
   const BrandLogo({
     super.key,
-    this.size = 28,
+    this.width,
+    this.height,
+    this.size,
     this.textColor = AppColors.textPrimary,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Semantics(
-      label: 'ReLooka',
-      child: ExcludeSemantics(
-        child: RichText(
-          text: TextSpan(
-            style: AppTheme.heading(size: size, color: textColor),
-            children: [
-              const TextSpan(
-                  text: 'Re', style: TextStyle(color: AppColors.accent)),
-              const TextSpan(text: 'L'),
-              WidgetSpan(
-                alignment: PlaceholderAlignment.baseline,
-                baseline: TextBaseline.alphabetic,
-                child: Padding(
-                  padding: EdgeInsets.symmetric(horizontal: size * 0.03),
-                  child: InfinityMark(size: size),
-                ),
-              ),
-              const TextSpan(text: 'ka'),
-            ],
+    final fontSize = size ?? (height != null ? height! * 0.44 : 28.0);
+
+    final mark = RichText(
+      text: TextSpan(
+        style: AppTheme.heading(size: fontSize, color: textColor),
+        children: [
+          const TextSpan(text: 'Re', style: TextStyle(color: AppColors.accent)),
+          const TextSpan(text: 'L'),
+          WidgetSpan(
+            alignment: PlaceholderAlignment.baseline,
+            baseline: TextBaseline.alphabetic,
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: fontSize * 0.03),
+              child: InfinityMark(size: fontSize),
+            ),
+          ),
+          const TextSpan(text: 'ka'),
+        ],
+      ),
+    );
+
+    if (width != null || height != null) {
+      return Semantics(
+        label: 'ReLooka',
+        child: SizedBox(
+          width: width,
+          height: height,
+          child: FittedBox(
+            fit: BoxFit.contain,
+            alignment: Alignment.center,
+            child: ExcludeSemantics(child: mark),
           ),
         ),
-      ),
+      );
+    }
+
+    return Semantics(
+      label: 'ReLooka',
+      child: ExcludeSemantics(child: mark),
     );
   }
 }
 
 /// A hand-drawn infinity sign (lemniscate) sized to sit where "oo" would.
 class InfinityMark extends StatelessWidget {
-  /// Font size of the surrounding text; the mark scales with it.
   final double size;
   final Color color;
 
@@ -77,8 +97,6 @@ class _InfinityPainter extends CustomPainter {
   void paint(Canvas canvas, Size s) {
     final path = Path();
     const steps = 160;
-    // Lemniscate of Gerono-style parametrisation; its vertical extent is
-    // +/-0.35355 of its half-width, so scale y up to fill the box.
     final rx = (s.width - stroke) / 2;
     final ry = (s.height - stroke) / 2 / 0.35355339;
     for (var i = 0; i <= steps; i++) {

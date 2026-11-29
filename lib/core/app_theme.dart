@@ -1,72 +1,108 @@
+
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 import 'package:relooka/core/app_colors.dart';
 
-/// Global theme and styling.
 class AppTheme {
   AppTheme._();
 
-  /// Serif display style used for headings and the logo.
   static TextStyle heading({
     double size = 24,
     FontWeight weight = FontWeight.w700,
     Color color = AppColors.textPrimary,
     double? height,
   }) =>
-      TextStyle(
-        fontFamily: 'Playfair Display',
-        fontFamilyFallback: const ['Georgia', 'serif'],
+      GoogleFonts.playfairDisplay(
         fontSize: size,
         fontWeight: weight,
         color: color,
         height: height,
       );
 
-  static ThemeData get light {
+  // Existing ReLooka theme
+  static ThemeData get light => _buildTheme(
+        background: AppColors.background,
+        surface: AppColors.surface,
+        primary: AppColors.accent,
+        border: AppColors.border,
+        text: AppColors.textPrimary,
+        focusedBorder: AppColors.dark,
+      );
+
+  // Renting theme - Green
+  static ThemeData get rent => _buildTheme(
+        background: AppColors.rentBackground,
+        surface: AppColors.rentSurface,
+        primary: AppColors.rentPrimary,
+        border: AppColors.rentBorder,
+        text: AppColors.textPrimary,
+        focusedBorder: AppColors.rentPrimary,
+      );
+
+  // Lending theme - Beige
+  static ThemeData get lend => _buildTheme(
+        background: AppColors.lendBackground,
+        surface: AppColors.lendSurface,
+        primary: AppColors.lendPrimary,
+        border: AppColors.lendBorder,
+        text: AppColors.textPrimary,
+        focusedBorder: AppColors.lendPrimary,
+      );
+
+  static ThemeData _buildTheme({
+    required Color background,
+    required Color surface,
+    required Color primary,
+    required Color border,
+    required Color text,
+    required Color focusedBorder,
+  }) {
     final base = ThemeData(
       useMaterial3: true,
       colorScheme: ColorScheme.fromSeed(
-        seedColor: AppColors.accent,
-        surface: AppColors.background,
+        seedColor: primary,
+        surface: background,
       ),
-      scaffoldBackgroundColor: AppColors.background,
+      scaffoldBackgroundColor: background,
     );
 
     return base.copyWith(
-      textTheme: base.textTheme.apply(
-        fontFamily: 'Inter',
-        fontFamilyFallback: const [
-          '-apple-system',
-          'BlinkMacSystemFont',
-          'Segoe UI',
-          'Roboto',
-          'sans-serif'
-        ],
-        bodyColor: AppColors.textPrimary,
-        displayColor: AppColors.textPrimary,
+      colorScheme: base.colorScheme.copyWith(
+        primary: primary,
+        secondary: primary,
       ),
-      dividerColor: AppColors.border,
+      textTheme: GoogleFonts.interTextTheme(base.textTheme).apply(
+        bodyColor: text,
+        displayColor: text,
+      ),
+      dividerColor: border,
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: AppColors.surface,
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        fillColor: surface,
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 14,
+        ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: AppColors.border),
+          borderSide: BorderSide(color: border),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: AppColors.border),
+          borderSide: BorderSide(color: border),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: AppColors.dark, width: 1.4),
+          borderSide: BorderSide(
+            color: focusedBorder,
+            width: 1.4,
+          ),
         ),
       ),
-      snackBarTheme: const SnackBarThemeData(
+      snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
-        backgroundColor: AppColors.dark,
+        backgroundColor: primary,
       ),
     );
   }

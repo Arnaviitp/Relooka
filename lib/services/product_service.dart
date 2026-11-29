@@ -1,27 +1,54 @@
 import 'package:flutter/material.dart';
 
 import 'package:relooka/models/product_model.dart';
+import 'package:relooka/services/api_client.dart';
 
-/// Fetching product information.
-///
-/// Currently returns in-memory sample data. Replace the bodies with real
-/// HTTP / Firebase calls later; the rest of the app only depends on these
-/// method signatures.
+/// Fetches product catalog from Express backend `/api/v1/listings`,
+/// gracefully falling back to curated demo products if backend is offline.
 class ProductService {
+  final ApiClient api;
+
+  ProductService({ApiClient? api}) : api = api ?? ApiClient();
+
   Future<List<Product>> fetchProducts() async {
-    await Future.delayed(const Duration(milliseconds: 250));
-    return _products;
+    try {
+      final res = await api.get('/listings?limit=50');
+      final raw = res['data'];
+      if (raw is List && raw.isNotEmpty) {
+        return raw
+            .whereType<Map<String, dynamic>>()
+            .map((j) => Product.fromListingJson(j, resolveMediaUrl: api.resolveMediaUrl))
+            .toList();
+      }
+    } catch (_) {
+      // Fallback to curated offline catalog (also used in widget tests)
+    }
+    return _fallbackProducts;
   }
 
   Future<List<Product>> search(String query) async {
+    final q = query.trim();
+    if (q.isEmpty) return fetchProducts();
+
+    try {
+      final encoded = Uri.encodeQueryComponent(q);
+      final res = await api.get('/listings?search=$encoded&limit=50');
+      final raw = res['data'];
+      if (raw is List) {
+        return raw
+            .whereType<Map<String, dynamic>>()
+            .map((j) => Product.fromListingJson(j, resolveMediaUrl: api.resolveMediaUrl))
+            .toList();
+      }
+    } catch (_) {}
+
     final all = await fetchProducts();
-    final q = query.trim().toLowerCase();
-    if (q.isEmpty) return all;
+    final lower = q.toLowerCase();
     return all
         .where((p) =>
-            p.name.toLowerCase().contains(q) ||
-            p.category.toLowerCase().contains(q) ||
-            p.fabric.toLowerCase().contains(q))
+            p.name.toLowerCase().contains(lower) ||
+            p.category.toLowerCase().contains(lower) ||
+            p.fabric.toLowerCase().contains(lower))
         .toList();
   }
 
@@ -34,7 +61,7 @@ class ProductService {
       'A traditional piece with detailed embroidery, perfect for weddings '
       'and festive occasions.';
 
-  static const List<Product> _products = [
+  static const List<Product> _fallbackProducts = [
     Product(
       id: 'p1',
       name: 'Embroidered Anarkali Set',

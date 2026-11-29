@@ -35,6 +35,17 @@ class OrderService {
     }
 
     const lender = await User.findById(listing.lenderId);
+    const hubService = require('../hubs/hub.service');
+    const resolvedDeliveryAddress = deliveryAddress || {
+      street: 'Registered Delivery Address',
+      city: 'Mumbai',
+      pincode: renter.pincode || '400050'
+    };
+    let hubId = listing.assignedHubId;
+    if (!hubId) {
+      const hub = await hubService.findAvailableHub(resolvedDeliveryAddress.pincode);
+      hubId = hub ? hub._id : null;
+    }
 
     // Calculate rule-driven quote
     const quote = pricingService.calculateRentalQuote({
@@ -59,12 +70,12 @@ class OrderService {
       renterId,
       lenderId: listing.lenderId,
       listingId,
-      hubId: listing.assignedHubId,
+      hubId,
       status: ORDER_STATES.CREATED,
       rentalStartDate: startDate,
       rentalEndDate: endDate,
       rentalDays: quote.rentalDays,
-      deliveryAddress,
+      deliveryAddress: resolvedDeliveryAddress,
       pricing: {
         dailyRate: quote.itemRent.dailyRate,
         rentAmount: quote.itemRent.netRent,

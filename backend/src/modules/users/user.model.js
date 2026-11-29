@@ -110,6 +110,15 @@ const tierHistorySchema = new mongoose.Schema(
   { _id: false }
 );
 
+const savedPaymentMethodSchema = new mongoose.Schema(
+  {
+    id: { type: String, required: true },
+    type: { type: String, enum: ['upi', 'card'], required: true },
+    label: { type: String, required: true, trim: true }
+  },
+  { _id: false }
+);
+
 const userSchema = new mongoose.Schema(
   {
     name: {
@@ -139,6 +148,21 @@ const userSchema = new mongoose.Schema(
     phoneVerified: {
       type: Boolean,
       default: false
+    },
+    pincode: {
+      type: String,
+      trim: true,
+      default: ''
+    },
+    gender: {
+      type: String,
+      trim: true,
+      default: ''
+    },
+    reLookaId: {
+      type: String,
+      trim: true,
+      index: true
     },
     password: {
       type: String,
@@ -197,7 +221,7 @@ const userSchema = new mongoose.Schema(
       default: 0
     },
     tierHistory: [tierHistorySchema],
-    // OTP storage for verification
+    // OTP storage for verification and OTP login
     emailOtp: {
       hash: { type: String, select: false },
       expiresAt: { type: Date, select: false }
@@ -205,6 +229,15 @@ const userSchema = new mongoose.Schema(
     phoneOtp: {
       hash: { type: String, select: false },
       expiresAt: { type: Date, select: false }
+    },
+    loginOtp: {
+      hash: { type: String, select: false },
+      expiresAt: { type: Date, select: false },
+      channel: { type: String, enum: ['email', 'phone'], select: false }
+    },
+    savedPaymentMethods: {
+      type: [savedPaymentMethodSchema],
+      default: []
     },
     refreshTokenHash: {
       type: String,
@@ -224,6 +257,7 @@ const userSchema = new mongoose.Schema(
         delete ret.refreshTokenHash;
         delete ret.emailOtp;
         delete ret.phoneOtp;
+        delete ret.loginOtp;
         delete ret.__v;
         // Decrypt nameAsPrinted virtually if present
         if (ret.idVerification && ret.idVerification.encryptedNameAsPrinted) {
@@ -240,8 +274,14 @@ const userSchema = new mongoose.Schema(
   }
 );
 
-// Password hashing pre-save hook
+// Auto-generate unique ReLooka ID & hash password pre-save hook
 userSchema.pre('save', async function (next) {
+  if (!this.reLookaId) {
+    const suffix = this._id
+      ? this._id.toString().slice(-6).toUpperCase()
+      : Math.random().toString(36).substring(2, 8).toUpperCase();
+    this.reLookaId = `RLK-${suffix}`;
+  }
   if (!this.isModified('password')) return next();
   try {
     const salt = await bcrypt.genSalt(10);

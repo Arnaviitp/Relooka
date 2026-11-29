@@ -56,7 +56,7 @@ class _Placeholder extends StatelessWidget {
         child: Icon(
           Icons.checkroom,
           size: 48,
-          color: (isLight ? AppColors.brown : Colors.white).withValues(alpha: 0.55),
+          color: (isLight ? AppColors.brown : Colors.white).withOpacity(0.55),
         ),
       ),
     );
@@ -66,17 +66,20 @@ class _Placeholder extends StatelessWidget {
 /// Individual product display used in all grids.
 class ProductCard extends StatefulWidget {
   final Product product;
-
-  /// Price text under the name. Defaults to "₹X/day".
   final String? priceLabel;
   final VoidCallback? onTap;
-
+  final Color? cardColor;
+  final Color? favoriteIconColor;
+  final Color? favoriteActiveColor;
   const ProductCard({
-    super.key,
-    required this.product,
-    this.priceLabel,
-    this.onTap,
-  });
+  super.key,
+  required this.product,
+  this.priceLabel,
+  this.onTap,
+  this.cardColor,
+  this.favoriteIconColor,
+  this.favoriteActiveColor,
+});
 
   @override
   State<ProductCard> createState() => _ProductCardState();
@@ -95,7 +98,7 @@ class _ProductCardState extends State<ProductCard> {
       onTap: widget.onTap,
       child: Container(
         decoration: BoxDecoration(
-          color: AppColors.card,
+          color: widget.cardColor ?? AppColors.card,
           borderRadius: BorderRadius.circular(16),
         ),
         clipBehavior: Clip.antiAlias,
@@ -114,11 +117,13 @@ class _ProductCardState extends State<ProductCard> {
                       onTap: () => setState(() => _liked = !_liked),
                       child: CircleAvatar(
                         radius: 15,
-                        backgroundColor: Colors.white.withValues(alpha: 0.9),
+                        backgroundColor: Colors.white.withOpacity(0.9),
                         child: Icon(
                           _liked ? Icons.favorite : Icons.favorite_border,
                           size: 17,
-                          color: _liked ? AppColors.maroon : AppColors.dark,
+                          color: _liked
+                            ? (widget.favoriteActiveColor ?? AppColors.maroon)
+                            : (widget.favoriteIconColor ?? AppColors.dark),
                         ),
                       ),
                     ),

@@ -12,16 +12,54 @@ class UserService {
     return user;
   }
 
-  async updateProfile(userId, { name, fcmToken }) {
+  async updateProfile(userId, { name, fcmToken, pincode, gender }) {
     const updates = {};
     if (name) updates.name = name.trim();
     if (fcmToken !== undefined) updates.fcmToken = fcmToken;
+    if (pincode !== undefined) updates.pincode = String(pincode).trim();
+    if (gender !== undefined) updates.gender = String(gender).trim();
 
     const user = await User.findByIdAndUpdate(userId, { $set: updates }, { new: true, runValidators: true });
     if (!user) {
       throw new AppError('User not found', 404, 'USER_NOT_FOUND');
     }
     return user;
+  }
+
+  async getPaymentMethods(userId) {
+    const user = await User.findById(userId);
+    if (!user) throw new AppError('User not found', 404, 'USER_NOT_FOUND');
+    return user.savedPaymentMethods || [];
+  }
+
+  async addPaymentMethod(userId, { type, label }) {
+    if (!['upi', 'card'].includes(type)) {
+      throw new AppError('Payment method type must be "upi" or "card"', 400, 'INVALID_PAYMENT_TYPE');
+    }
+    const cleanLabel = String(label || '').trim();
+    if (!cleanLabel) {
+      throw new AppError('Payment method label is required', 400, 'INVALID_PAYMENT_LABEL');
+    }
+
+    const user = await User.findById(userId);
+    if (!user) throw new AppError('User not found', 404, 'USER_NOT_FOUND');
+
+    const method = {
+      id: `pm_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+      type,
+      label: cleanLabel
+    };
+    user.savedPaymentMethods = [...(user.savedPaymentMethods || []), method];
+    await user.save();
+    return method;
+  }
+
+  async removePaymentMethod(userId, methodId) {
+    const user = await User.findById(userId);
+    if (!user) throw new AppError('User not found', 404, 'USER_NOT_FOUND');
+    user.savedPaymentMethods = (user.savedPaymentMethods || []).filter(m => m.id !== methodId);
+    await user.save();
+    return user.savedPaymentMethods;
   }
 
   async updateCapabilities(userId, capabilities) {

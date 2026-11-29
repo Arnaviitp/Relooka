@@ -1,10 +1,9 @@
-import 'package:flutter/material.dart';
 
+import 'package:flutter/material.dart';
 import 'package:relooka/core/app_colors.dart';
 
 enum CustomButtonStyle { dark, accent, outline }
 
-/// Reusable button used across the app.
 class CustomButton extends StatelessWidget {
   final String label;
   final VoidCallback? onPressed;
@@ -13,6 +12,11 @@ class CustomButton extends StatelessWidget {
   final IconData? trailingIcon;
   final bool expanded;
   final bool loading;
+
+  // Optional colour overrides for individual screens.
+  final Color? buttonColor;
+  final Color? textColor;
+  final Color? borderColor;
 
   const CustomButton({
     super.key,
@@ -23,6 +27,9 @@ class CustomButton extends StatelessWidget {
     this.trailingIcon,
     this.expanded = false,
     this.loading = false,
+    this.buttonColor,
+    this.textColor,
+    this.borderColor,
   });
 
   @override
@@ -30,6 +37,7 @@ class CustomButton extends StatelessWidget {
     late Color bg;
     late Color fg;
     BorderSide side = BorderSide.none;
+
     switch (style) {
       case CustomButtonStyle.dark:
         bg = AppColors.dark;
@@ -46,6 +54,13 @@ class CustomButton extends StatelessWidget {
         break;
     }
 
+    bg = buttonColor ?? bg;
+    fg = textColor ?? fg;
+
+    if (style == CustomButtonStyle.outline) {
+      side = BorderSide(color: borderColor ?? fg);
+    }
+
     final child = loading
         ? SizedBox(
             width: 20,
@@ -60,9 +75,13 @@ class CustomButton extends StatelessWidget {
                 Icon(leadingIcon, size: 18),
                 const SizedBox(width: 8),
               ],
-              Text(label,
-                  style: const TextStyle(
-                      fontWeight: FontWeight.w700, fontSize: 15)),
+              Text(
+                label,
+                style: const TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 15,
+                ),
+              ),
               if (trailingIcon != null) ...[
                 const SizedBox(width: 8),
                 Icon(trailingIcon, size: 18),
@@ -75,7 +94,7 @@ class CustomButton extends StatelessWidget {
       style: ElevatedButton.styleFrom(
         backgroundColor: bg,
         foregroundColor: fg,
-        disabledBackgroundColor: bg.withValues(alpha: 0.6),
+        disabledBackgroundColor: bg.withOpacity(0.6),
         elevation: 0,
         padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
         shape: RoundedRectangleBorder(

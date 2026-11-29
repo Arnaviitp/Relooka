@@ -21,6 +21,7 @@ const orderRoutes = require('./modules/orders/order.routes');
 const feedbackRoutes = require('./modules/feedback/feedback.routes');
 const tierRoutes = require('./modules/tiers/tier.routes');
 const notificationRoutes = require('./modules/notifications/notification.routes');
+const aiRoutes = require('./modules/ai/ai.routes');
 
 const app = express();
 
@@ -106,6 +107,7 @@ app.use('/api/v1/orders', orderRoutes);
 app.use('/api/v1/feedback', feedbackRoutes);
 app.use('/api/v1/tiers', tierRoutes);
 app.use('/api/v1/notifications', notificationRoutes);
+app.use('/api/v1/ai', aiRoutes);
 
 // Serve Flutter Web Frontend (D:\Closet Circle\lib built to build/web)
 const fs = require('fs');
