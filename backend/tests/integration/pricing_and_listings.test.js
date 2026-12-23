@@ -182,7 +182,8 @@ describe('Milestone 3: Rule-Driven Pricing, Listings & Partner Laundry Hubs', ()
         });
 
       expect(res.status).toBe(201);
-      expect(res.body.data.status).toBe('pending_verification');
+      // Dummy unuploaded paths fail closed to needs_reupload (never auto-approved)
+      expect(res.body.data.status).toBe('needs_reupload');
       expect(res.body.data.assignedHubId).toBe(testHub._id.toString());
       expect(res.body.data.isVerified).toBe(false);
     });
@@ -236,7 +237,7 @@ describe('Milestone 3: Rule-Driven Pricing, Listings & Partner Laundry Hubs', ()
         });
 
       const listingId = createRes.body.data._id;
-      expect(createRes.body.data.status).toBe('pending_verification');
+      expect(createRes.body.data.status).toBe('needs_reupload');
 
       // 2. Admin verifies
       await request(app)
@@ -245,7 +246,7 @@ describe('Milestone 3: Rule-Driven Pricing, Listings & Partner Laundry Hubs', ()
 
       let current = await Listing.findById(listingId);
       expect(current.isVerified).toBe(true);
-      expect(current.status).toBe('pending_verification'); // Not active yet!
+      expect(current.status).toBe('needs_reupload'); // Not active yet!
 
       // 3. Hub staff performs QC1 (pickup check)
       await request(app)
@@ -255,7 +256,7 @@ describe('Milestone 3: Rule-Driven Pricing, Listings & Partner Laundry Hubs', ()
 
       current = await Listing.findById(listingId);
       expect(current.qc1.passed).toBe(true);
-      expect(current.status).toBe('pending_verification'); // Still not active yet!
+      expect(current.status).toBe('needs_reupload'); // Still not active yet!
 
       // 4. Hub staff performs QC2 (laundry/intake deep check)
       await request(app)

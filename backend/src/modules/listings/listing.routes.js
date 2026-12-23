@@ -26,11 +26,15 @@ router.post('/inspect-defect', optionalAuthenticate, upload.single('photo'), lis
 
 // Lender actions
 router.post('/', authenticate, requireCapability('lender'), listingController.createListing);
+router.post('/:id/reverify', authenticate, requireCapability('lender'), listingController.reverifyListing);
 router.post('/upload', authenticate, requireCapability('lender'), mediaUploadMiddleware, listingController.uploadMedia);
 router.get('/me/listings', authenticate, requireCapability('lender'), listingController.getMyListings);
 router.delete('/:id', authenticate, listingController.deleteListing);
 
-// Admin / Hub Staff verification & QC actions
+// Admin / Hub Staff verification, monitoring & QC actions
+router.get('/ai/metrics', authenticate, requireRole('admin'), listingController.getAiMetrics);
+router.post('/ai/emergency-rollback', authenticate, requireRole('admin'), listingController.setAiEmergencyRollback);
+router.post('/:id/report-ai-issue', authenticate, listingController.reportAiIssue);
 router.patch('/:id/verify', authenticate, requireRole('admin'), listingController.verifyListing);
 router.patch('/:id/qc/:qcType', authenticate, requireRole('admin', 'hub_staff'), listingController.recordQC);
 

@@ -1,0 +1,50 @@
+{
+  "_comment": "TEMPLATE ONLY — Replace placeholder image paths with independently labelled real clothing photographs before running evaluate_ai.js. Do NOT treat this file as real evaluation data.",
+  "datasetVersion": "relooka-eval-template-v2",
+  "samples": [
+    {
+      "id": "example_clean_saree_001",
+      "garmentId": "garment_001",
+      "split": "test",
+      "images": ["images/clean_saree_front.jpg", "images/clean_saree_back.jpg"],
+      "expectedDecision": "APPROVED",
+      "hasCriticalDefect": false,
+      "category": "Saree",
+      "damageType": "none",
+      "lighting": "daylight"
+    },
+    {
+      "id": "example_patterned_hard_neg_002",
+      "garmentId": "garment_002",
+      "split": "test",
+      "images": ["images/patterned_kurta_front.jpg"],
+      "expectedDecision": "APPROVED",
+      "hasCriticalDefect": false,
+      "category": "Kurta Set",
+      "damageType": "printed_pattern",
+      "lighting": "indoor"
+    },
+    {
+      "id": "example_torn_kurta_003",
+      "garmentId": "garment_003",
+      "split": "test",
+      "images": ["images/torn_kurta_front.jpg"],
+      "expectedDecision": "REJECTED",
+      "hasCriticalDefect": true,
+      "category": "Kurta Set",
+      "damageType": "tear",
+      "lighting": "indoor"
+    },
+    {
+      "id": "example_blurry_photo_004",
+      "garmentId": "garment_004",
+      "split": "val",
+      "images": ["images/blurry_lehenga.jpg"],
+      "expectedDecision": "NEEDS_REUPLOAD",
+      "hasCriticalDefect": false,
+      "category": "Lehenga",
+      "damageType": "blur",
+      "lighting": "dim"
+    }
+  ]
+}

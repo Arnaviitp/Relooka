@@ -52,8 +52,11 @@ class OutfitListing {
     final rawStatus = (json['status'] ?? 'pending_verification').toString();
     final displayStatus = switch (rawStatus) {
       'active' => 'Live',
+      'verified_unpublished' => 'Verified (Unpublished)',
       'rented' => 'Rented',
-      'pending_verification' || 'draft' => 'Under review',
+      'rejected' => 'Rejected',
+      'needs_reupload' => 'Needs Re-upload',
+      'pending_verification' || 'draft' => 'Verifying',
       _ => rawStatus,
     };
 

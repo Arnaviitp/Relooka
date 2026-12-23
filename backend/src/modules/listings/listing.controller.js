@@ -2,6 +2,7 @@ const { z } = require('zod');
 const listingService = require('./listing.service');
 const { successResponse } = require('../../core/utils/response');
 const mlClient = require('../ml/ml.client');
+const mlMetrics = require('../ml/ml.metrics');
 const AppError = require('../../core/utils/AppError');
 
 const createListingSchema = z.object({
@@ -34,9 +35,10 @@ const createListingSchema = z.object({
   retailPrice: z.coerce.number().positive().optional(),
   dailyRent: z.coerce.number().positive(),
   deposit: z.coerce.number().nonnegative().optional(),
-  mlInspection: z.any().optional(),
+  // Note: client-provided mlInspection is intentionally NOT accepted as authoritative.
   photos: z.array(z.string()).max(6).optional(),
   video: z.string().optional().nullable(),
+  idempotencyKey: z.string().min(1).max(128).optional(),
   pickupAddress: z
     .object({
       street: z.string().min(2),
@@ -46,12 +48,57 @@ const createListingSchema = z.object({
     .optional()
 });
 
+const reverifySchema = z.object({
+  photos: z.array(z.string().min(1)).min(1).max(6)
+});
+
 class ListingController {
   async createListing(req, res, next) {
     try {
       const validated = createListingSchema.parse(req.body);
-      const listing = await listingService.createListing(req.user.id, validated);
-      return successResponse(res, listing, 'Listing created successfully', 201);
+      const headerKey = req.headers['idempotency-key'];
+      const idempotencyKey =
+        validated.idempotencyKey || (typeof headerKey === 'string' && headerKey.trim() ? headerKey.trim() : undefined);
+
+      // Explicitly strip any client-supplied verification verdict or score
+      delete validated.mlInspection;
+      delete validated.isVerified;
+      delete validated.status;
+      delete validated.aiVerification;
+
+      const listing = await listingService.createListing(req.user.id, {
+        ...validated,
+        idempotencyKey
+      });
+
+      const msg =
+        listing.status === 'active'
+          ? 'Listing verified by AI and published automatically'
+          : listing.status === 'verified_unpublished'
+            ? 'Listing passed AI verification and is saved; automatic publication is currently disabled'
+            : listing.status === 'rejected'
+              ? 'Listing rejected by automated quality verification'
+              : 'Additional or clearer photos needed for automated verification';
+
+      return successResponse(res, listing, msg, 201);
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  async reverifyListing(req, res, next) {
+    try {
+      const { photos } = reverifySchema.parse(req.body);
+      const listing = await listingService.reverifyListing(req.params.id, req.user.id, photos);
+      const msg =
+        listing.status === 'active'
+          ? 'Listing re-verified and published automatically'
+          : listing.status === 'verified_unpublished'
+            ? 'Listing passed AI re-verification and is saved; automatic publication is currently disabled'
+            : listing.status === 'rejected'
+              ? 'Listing rejected after re-verification'
+              : 'Clearer or additional photos still required';
+      return successResponse(res, listing, msg);
     } catch (err) {
       next(err);
     }
@@ -79,7 +126,8 @@ class ListingController {
         search,
         status,
         page,
-        limit
+        limit,
+        viewerRole: req.user?.role || null
       });
       return successResponse(res, result.listings, 'Listings retrieved', 200, result.pagination);
     } catch (err) {
@@ -98,7 +146,10 @@ class ListingController {
 
   async getListingById(req, res, next) {
     try {
-      const listing = await listingService.getListingById(req.params.id);
+      const listing = await listingService.getListingById(req.params.id, {
+        viewerId: req.user?.id || null,
+        viewerRole: req.user?.role || null
+      });
       return successResponse(res, listing, 'Listing retrieved');
     } catch (err) {
       next(err);
@@ -138,6 +189,53 @@ class ListingController {
     }
   }
 
+  async getAiMetrics(req, res, next) {
+    try {
+      const data = await mlMetrics.getPersistentSnapshot();
+      return successResponse(res, data, 'AI operational metrics retrieved');
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  async setAiEmergencyRollback(req, res, next) {
+    try {
+      const { suspended, reason } = z
+        .object({
+          suspended: z.boolean(),
+          reason: z.string().max(300).optional()
+        })
+        .parse(req.body || {});
+      const state = await mlMetrics.setEmergencyRollback({ suspended, reason });
+      return successResponse(
+        res,
+        state,
+        suspended ? 'AI auto-publication emergency rollback activated' : 'AI emergency rollback cleared'
+      );
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  async reportAiIssue(req, res, next) {
+    try {
+      const { reason, notes } = z
+        .object({
+          reason: z.enum(['false_rejection', 'false_approval', 'wrong_defect', 'wrong_category', 'other']),
+          notes: z.string().max(400).optional()
+        })
+        .parse(req.body || {});
+      const entry = await mlMetrics.recordUserIssue({
+        listingId: req.params.id,
+        reason,
+        notes
+      });
+      return successResponse(res, entry, 'AI decision issue reported for operational review', 201);
+    } catch (err) {
+      next(err);
+    }
+  }
+
   async inspectGarmentPhoto(req, res, next) {
     try {
       const file = req.file;
@@ -158,4 +256,3 @@ class ListingController {
 }
 
 module.exports = new ListingController();
-

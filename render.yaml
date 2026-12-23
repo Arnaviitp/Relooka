@@ -20,3 +20,21 @@ services:
         generateValue: true
       - key: ID_VERIFICATION_DRIVER
         value: face_auth_agent
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_VISION_MODEL
+        value: gemini-3.5-flash-lite
+      - key: AI_AUTO_PUBLISH_ENABLED
+        value: "false"
+      - key: AI_LAUNCH_MODE
+        value: disabled
+      - key: AI_PILOT_DAILY_LIMIT
+        value: "25"
+      - key: AI_PILOT_ALLOWLIST_USER_IDS
+        sync: false
+      - key: AI_EMERGENCY_ROLLBACK
+        value: "false"
+      - key: AI_AUTO_SUSPEND_FAILURE_RATE
+        value: "0.5"
+      - key: AI_AUTO_SUSPEND_MIN_SAMPLES
+        value: "5"
