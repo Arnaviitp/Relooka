@@ -3,12 +3,13 @@ const MANIFEST = 'flutter-app-manifest';
 const TEMP = 'flutter-temp-cache';
 const CACHE_NAME = 'flutter-app-cache';
 
-const RESOURCES = {"assets/AssetManifest.bin": "0b0a3415aad49b6e9bf965ff578614f9",
-"assets/AssetManifest.bin.json": "a1fee2517bf598633e2f67fcf3e26c94",
-"assets/AssetManifest.json": "99914b932bd37a50b983c5e7c90ae93b",
+const RESOURCES = {"assets/AssetManifest.bin": "028cdb9d815cee3bf5762aedd42eeae8",
+"assets/AssetManifest.bin.json": "23d5ab055984af9152000a8085800921",
+"assets/AssetManifest.json": "af236ac12b2f46aec036331dff11b999",
 "assets/FontManifest.json": "7b2a36307916a9721811788013e65289",
-"assets/fonts/MaterialIcons-Regular.otf": "278a711bf1cb30341b22f7bfe04d7112",
-"assets/NOTICES": "5724d1f7c34e584910a9a2f41453ee66",
+"assets/fonts/MaterialIcons-Regular.otf": "ddb5e8368e70458ecdf5e0e9559cf6cf",
+"assets/NOTICES": "3a85956ccf9abe7e0e2387e31f5c85df",
+"assets/packages/flutter_map/lib/assets/flutter_map_logo.png": "208d63cc917af9713fc9572bd5c09362",
 "assets/shaders/ink_sparkle.frag": "ecc85a2e95f5e9f53123dcaf8cb9b6ce",
 "canvaskit/canvaskit.js": "728b2d477d9b8c14593d4f9b82b484f3",
 "canvaskit/canvaskit.js.symbols": "bdcd3835edf8586b6d6edfce8749fb77",
@@ -21,14 +22,14 @@ const RESOURCES = {"assets/AssetManifest.bin": "0b0a3415aad49b6e9bf965ff578614f9
 "canvaskit/skwasm.wasm": "39dd80367a4e71582d234948adc521c0",
 "favicon.png": "5dcef449791fa27946b3d35ad8803796",
 "flutter.js": "83d881c1dbb6d6bcd6b42e274605b69c",
-"flutter_bootstrap.js": "206b32e7cc9762d2afc95cc897a15fe3",
+"flutter_bootstrap.js": "c1727bbda2a93ab5a4c0519fd7b44174",
 "icons/Icon-192.png": "ac9a721a12bbc803b44f645561ecb1e1",
 "icons/Icon-512.png": "96e752610906ba2a93c65f8abe1645f1",
 "icons/Icon-maskable-192.png": "c457ef57daa1d16f64b27b786ec2ea3c",
 "icons/Icon-maskable-512.png": "301a7604d45b3e739efc881eb04896ea",
 "index.html": "7c751f22d0a8510f42a7129812a32d02",
 "/": "7c751f22d0a8510f42a7129812a32d02",
-"main.dart.js": "1940781b9f082231bfffb730700dd008",
+"main.dart.js": "cb10992b5ddb2facd64150f58196a0a3",
 "manifest.json": "87daf597eac1fa04156603fc4823f5cb",
 "version.json": "1c2850370d859337d3a4e3fe5e96546f"};
 // The application shell files that are downloaded before a service worker can
