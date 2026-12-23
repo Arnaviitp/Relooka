@@ -337,10 +337,10 @@ describe('Milestone 5: Two-Way Feedback, RFM Tier Engine & Scheduled Nightly Job
         listingId: closedOrder.listingId.toString()
       });
 
-      expect(analysis.passed).toBe(true);
-      expect(analysis.confidenceScore).toBeGreaterThan(0.9);
+      expect(analysis.passed).toBe(false);
+      expect(analysis.decision).toBe('NEEDS_REUPLOAD');
+      expect(analysis.modelVersion).toBe('relooka-cv-v2.0.0');
       expect(analysis.defects.stainDetected).toBe(false);
-      expect(analysis.engine).toBe('loopwear-cv-stub-v1');
     });
   });
 

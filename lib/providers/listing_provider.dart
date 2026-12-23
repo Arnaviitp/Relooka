@@ -93,7 +93,9 @@ class ListingProvider extends ChangeNotifier {
           }
         }
 
-        // 3. Create listing record
+        // 2. Create listing record — server performs authoritative multi-image AI verification
+        final idempotencyKey =
+            '${DateTime.now().microsecondsSinceEpoch}_${name.hashCode.abs()}';
         final createRes = await api.post('/listings', {
           'title': name,
           'description': description.isEmpty
@@ -108,7 +110,7 @@ class ListingProvider extends ChangeNotifier {
           'deposit': deposit,
           'retailPrice': (deposit * 3).clamp(rentPerDay * 10, 200000),
           'photos': uploadedUrls,
-          if (inspection != null) 'mlInspection': inspection,
+          'idempotencyKey': idempotencyKey,
           'pickupAddress': {
             'street': 'User Registered Address',
             'city': 'Mumbai',

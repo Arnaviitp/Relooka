@@ -1,226 +1,254 @@
 /**
- * Relooka AI Computer Vision & Garment Defect Inspection Client
- * Integrates with Python AI Microservice (D:\Agents) to detect:
- * - Micro & macro tears, seam rips, and holes
- * - Stains, oil marks, and discoloration
- * - Fabric pilling, thinning, and wear degradation
+ * ReLooka Production AI Clothing Verification Orchestrator
  *
- * Computes a 0-100 Quality Score and enforces strict gatekeeping:
- * Only clothes meeting high-quality rental standards (Grade A/B) are approved.
+ * Replaces the previous fake `len % 2 === 0` stub completely with:
+ *  1. Real pixel-level Computer Vision analysis (imageAnalysis.js)
+ *  2. Multi-image consistency checks (dHash duplicate detection & color histogram similarity)
+ *  3. Optional live Gemini Multimodal Vision semantic inspection (geminiVision.js)
+ *  4. Transparent, fail-closed scoring & three-state decision engine (scoringEngine.js)
  */
 
-const env = require('../../core/config/env');
+const {
+  analyzeSingleImage,
+  hammingDistance,
+  cosineSimilarity
+} = require('./imageAnalysis');
+const { inspectWithGeminiVision } = require('./geminiVision');
+const {
+  MODEL_VERSION,
+  DEFAULT_THRESHOLDS,
+  computeScoresAndDecision
+} = require('./scoringEngine');
+const mlMetrics = require('./ml.metrics');
 
 class MLClient {
-  constructor(serviceUrl = process.env.FACE_AUTH_AGENT_URL || 'http://127.0.0.1:8000/api/v1') {
-    this.serviceUrl = serviceUrl;
+  constructor() {
+    this.modelVersion = MODEL_VERSION;
   }
 
   /**
-   * Inspect garment image from base64 string
-   * @param {string} base64Str
+   * Verify one or more garment image Buffers end-to-end.
+   * @param {Buffer[]} buffers
    * @param {Object} options
    */
-  async inspectImageBase64(base64Str, options = {}) {
-    try {
-      const cleanB64 = base64Str.includes(',') ? base64Str.split(',')[1] : base64Str;
-      const res = await fetch(`${this.serviceUrl}/garments/inspect-base64`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          image_base64: cleanB64,
-          include_annotated_image: options.includeAnnotatedImage !== false,
-          listing_id: options.listingId || null,
-          outfit_name: options.outfitName || null
-        })
-      });
+  async verifyListingImages(buffers, options = {}) {
+    const startMs = Date.now();
+    const list = Array.isArray(buffers) ? buffers : [buffers].filter(Boolean);
 
-      if (res.ok) {
-        const data = await res.json();
-        // Add backward-compatible fields for existing callers & tests
-        data.passed = data.decision === 'APPROVED';
-        data.confidenceScore = (data.quality_score || 90) / 100;
-        data.defects = {
-          stainDetected: (data.summary?.stains_count || 0) > 0,
-          tearDetected: (data.summary?.tears_and_holes_count || 0) > 0,
-          wearLevel: (data.summary?.wear_and_pilling_count || 0) > 0 ? 'moderate' : 'none',
-          items: Array.isArray(data.defects) ? data.defects : []
+    // 1. Analyze every image independently using real pixel metrics
+    const imageAnalyses = list.map((buf, idx) => analyzeSingleImage(buf, idx));
+
+    // 2. Multi-image consistency & duplicate detection
+    const multiImageStats = this._evaluateMultiImageConsistency(imageAnalyses);
+
+    // 3. Optional live Gemini Vision semantic check (when GEMINI_API_KEY is set)
+    const validForVision = imageAnalyses
+      .filter((a) => a.valid && list[a.index])
+      .slice(0, 4)
+      .map((a) => ({ buffer: list[a.index], format: a.format }));
+
+    const visionResult =
+      validForVision.length > 0
+        ? await inspectWithGeminiVision(validForVision)
+        : { status: 'not_configured', provider: 'gemini', model: null, promptVersion: null, error: 'No valid images for semantic inspection.', data: null };
+
+    // 4. Compute transparent scores & fail-closed decision with pilot safety gates
+    const pilotGateContext = await mlMetrics.getPilotGateContext(options.userId || null);
+    let result = computeScoresAndDecision({
+      imageAnalyses,
+      multiImageStats,
+      visionResult,
+      pilotGateContext
+    });
+
+    // 4b. Atomic slot reservation + in-flight emergency rollback check immediately before auto-publication
+    let reservedPilotSlot = false;
+    if (result.decision === 'APPROVED' && result.autoPublishAllowed === true) {
+      if (result.launchMode === 'pilot') {
+        const slot = await mlMetrics.tryConsumePilotSlot(pilotGateContext.dailyLimit);
+        if (!slot.granted) {
+          result = {
+            ...result,
+            decision: 'VERIFICATION_PASSED_NOT_PUBLISHED',
+            passed: false,
+            autoPublishAllowed: false,
+            is_selected_for_rental: false,
+            decisionBasis: [...(result.decisionBasis || []), slot.reason || 'pilot_slot_denied'],
+            reason:
+              slot.reason === 'emergency_rollback_active'
+                ? 'Verification passed, but automatic publication was halted by an active emergency rollback. Photos do NOT need to be re-uploaded.'
+                : `Verification passed, but the daily pilot auto-publication limit (${pilotGateContext.dailyLimit}) has been reached. Photos do NOT need to be re-uploaded.`
+          };
+        } else {
+          reservedPilotSlot = true;
+        }
+      } else if (pilotGateContext.isEmergencyRollbackEnv || pilotGateContext.emergencySuspended) {
+        result = {
+          ...result,
+          decision: 'VERIFICATION_PASSED_NOT_PUBLISHED',
+          passed: false,
+          autoPublishAllowed: false,
+          is_selected_for_rental: false,
+          decisionBasis: [...(result.decisionBasis || []), 'emergency_rollback_active']
         };
-        return data;
       }
-    } catch (err) {
-      console.warn(`[MLClient] Live AI Agent offline at ${this.serviceUrl}. Running local deterministic inspector.`);
     }
 
-    return this._localHeuristicInspection(base64Str);
-  }
+    // 5. Build extracted product attributes (ONLY when reliably observed)
+    const extractedAttributes = visionResult?.data
+      ? {
+          category: visionResult.data.category,
+          color: visionResult.data.color,
+          brand: visionResult.data.brand,
+          material: visionResult.data.material,
+          styleDescription: visionResult.data.styleDescription,
+          source: 'gemini_vision'
+        }
+      : {
+          category: null,
+          color: null,
+          brand: null,
+          material: null,
+          styleDescription: null,
+          source: 'not_available_without_vision_model'
+        };
 
-  /**
-   * Inspect garment image from raw buffer
-   * @param {Buffer} buffer
-   * @param {Object} options
-   */
-  async inspectImageBuffer(buffer, options = {}) {
-    const base64Str = buffer.toString('base64');
-    return this.inspectImageBase64(base64Str, options);
-  }
+    const latencyMs = Date.now() - startMs;
 
-  /**
-   * Inspect garment image by URL or path
-   */
-  async inspectImage({ imageUrl, listingId }) {
-    return this.inspectImageBase64('', { listingId });
-  }
+    // 6. Attach full auditable telemetry & record operational metrics
+    const finalReport = {
+      ...result,
+      engine: visionResult?.status === 'ok' ? `${MODEL_VERSION}+${visionResult.model}` : MODEL_VERSION,
+      latencyMs,
+      imageCount: list.length,
+      perImageAnalysis: imageAnalyses.map((a) => ({
+        index: a.index,
+        valid: a.valid,
+        format: a.format || null,
+        width: a.width || 0,
+        height: a.height || 0,
+        sharpnessScore: a.sharpnessScore ?? null,
+        coveragePct: a.coveragePct ?? null,
+        colorUniformityScore: a.colorUniformityScore ?? null,
+        isHighlyPatterned: Boolean(a.isHighlyPatterned),
+        lighting: a.lighting || null,
+        qualityIssues: a.qualityIssues || [],
+        anomaliesCount: (a.anomalies || []).length,
+        compressionBlockiness: a.compressionBlockiness ?? null,
+        errorCode: a.errorCode || null,
+        error: a.error || null
+      })),
+      multiImageConsistency: multiImageStats,
+      visionProvider: {
+        status: visionResult?.status || 'not_configured',
+        provider: visionResult?.provider || 'none',
+        model: visionResult?.model || null,
+        promptVersion: visionResult?.promptVersion || null,
+        error: visionResult?.error || null
+      },
+      extractedAttributes
+    };
+    const auditRequired = finalReport.decision === 'APPROVED' && finalReport.autoPublishAllowed === true;
+    const auditResult = await mlMetrics.recordVerification(finalReport, {
+      listingId: options.listingId || null,
+      userId: options.userId || null,
+      auditRequired
+    });
 
-  /**
-   * High-reliability local fallback when Python agent is offline in test or container
-   */
-  _localHeuristicInspection(base64Str) {
-    // Deterministic simulation based on payload size / content
-    const len = (base64Str || '').length;
-    const isClean = len % 2 === 0;
-
-    if (isClean) {
+    // Fail closed if mandatory audit record could not be persisted on auto-publication
+    if (auditRequired && !auditResult.persisted) {
+      if (reservedPilotSlot) await mlMetrics.releasePilotSlot();
       return {
-        passed: true,
-        confidenceScore: 0.96,
-        decision: 'APPROVED',
-        grade: 'A',
-        quality_score: 96,
-        is_selected_for_rental: true,
-        summary: {
-          total_defects: 0,
-          critical_defects: 0,
-          moderate_defects: 0,
-          minor_defects: 0,
-          stains_count: 0,
-          tears_and_holes_count: 0,
-          wear_and_pilling_count: 0
-        },
-        defects: {
-          stainDetected: false,
-          tearDetected: false,
-          wearLevel: 'none',
-          items: []
-        },
-        reason: 'Approved: Pristine garment in like-new condition. Fabric weave and color verified.',
-        fabric_metrics: {
-          estimated_coverage_pct: 88.5,
-          dominant_color_bgr: [45, 30, 160],
-          color_uniformity_score: 94.2
-        },
-        ai_generation_analysis: {
-          is_ai_generated: false,
-          ai_confidence_score: 0.02,
-          spectral_ratio: 0.98,
-          sensor_noise_residual: 2.3,
-          verdict: 'AUTHENTIC_CAMERA_PHOTO',
-          ai_reasons: []
-        },
-        color_and_contrast_analysis: {
-          is_acceptable_lighting: true,
-          exposure_verdict: 'OPTIMAL',
-          contrast_verdict: 'GOOD',
-          color_cast_detected: false,
-          mean_luminance: 128.5,
-          contrast_std: 42.1,
-          dynamic_range: 110.0,
-          sharpness_score: 185.0,
-          issues: []
-        },
-        structural_damage_analysis: {
-          is_ripped_or_torn: false,
-          rips_count: 0,
-          holes_count: 0,
-          damaged_defects: []
-        },
-        engine: 'loopwear-cv-stub-v1'
+        ...finalReport,
+        decision: 'VERIFICATION_PASSED_NOT_PUBLISHED',
+        passed: false,
+        autoPublishAllowed: false,
+        is_selected_for_rental: false,
+        decisionBasis: [...(finalReport.decisionBasis || []), 'audit_persistence_failed_fail_closed'],
+        reason: 'Verification passed, but publication was held because the audit record could not be persisted safely.'
       };
     }
 
+    return finalReport;
+  }
+
+  /**
+   * Backward-compatible single-image inspection from Buffer.
+   */
+  async inspectImageBuffer(buffer, options = {}) {
+    return this.verifyListingImages([buffer], options);
+  }
+
+  /**
+   * Backward-compatible single-image inspection by URL/path (used by ml.worker.js).
+   * Always fails closed when the file cannot be read locally.
+   */
+  async inspectImage({ imageUrl, listingId } = {}) {
+    const fs = require('fs');
+    const path = require('path');
+    const env = require('../../core/config/env');
+
+    const str = String(imageUrl || '').trim();
+    if (str.startsWith('/uploads/')) {
+      const uploadRoot = path.resolve(env.UPLOAD_DIR);
+      const resolved = path.resolve(uploadRoot, str.slice('/uploads/'.length));
+      if (resolved.startsWith(uploadRoot + path.sep) && fs.existsSync(resolved)) {
+        const buffer = fs.readFileSync(resolved);
+        return this.verifyListingImages([buffer], { listingId });
+      }
+    }
+    return this.verifyListingImages([], { listingId });
+  }
+
+  /**
+   * Backward-compatible single-image inspection from base64 string.
+   */
+  async inspectImageBase64(base64Str, options = {}) {
+    const cleanB64 = String(base64Str || '').includes(',')
+      ? String(base64Str).split(',')[1]
+      : String(base64Str || '');
+    const buffer = cleanB64 ? Buffer.from(cleanB64, 'base64') : Buffer.alloc(0);
+    return this.verifyListingImages(buffer.length ? [buffer] : [], options);
+  }
+
+  /**
+   * Analyze duplicate pairs and color histogram divergence across uploaded views.
+   */
+  _evaluateMultiImageConsistency(analyses) {
+    const cvValid = analyses.filter((a) => a.valid && a.localCvAvailable);
+    const duplicatePairs = [];
+    const similarities = [];
+
+    for (let i = 0; i < cvValid.length; i++) {
+      for (let j = i + 1; j < cvValid.length; j++) {
+        const a = cvValid[i];
+        const b = cvValid[j];
+
+        const dHashDist = hammingDistance(a.dHash, b.dHash);
+        if (dHashDist <= DEFAULT_THRESHOLDS.duplicateDHashDistance) {
+          duplicatePairs.push({ imageA: a.index, imageB: b.index, hammingDistance: dHashDist });
+        }
+
+        const sim = cosineSimilarity(a.colorHistogram, b.colorHistogram);
+        similarities.push(sim);
+      }
+    }
+
+    const minSimilarity = similarities.length ? Math.min(...similarities) : 1;
+    const avgSimilarity = similarities.length
+      ? Math.round((similarities.reduce((s, v) => s + v, 0) / similarities.length) * 10000) / 10000
+      : 1;
+
+    const hasGarmentMismatch =
+      similarities.length > 0 && minSimilarity < DEFAULT_THRESHOLDS.maxColorHistogramDivergence;
+
     return {
-      passed: false,
-      confidenceScore: 0.68,
-      decision: 'REJECTED',
-      grade: 'C',
-      quality_score: 68,
-      is_selected_for_rental: false,
-      summary: {
-        total_defects: 2,
-        critical_defects: 0,
-        moderate_defects: 2,
-        minor_defects: 0,
-        stains_count: 1,
-        tears_and_holes_count: 1,
-        wear_and_pilling_count: 0
-      },
-      defects: {
-        stainDetected: true,
-        tearDetected: true,
-        wearLevel: 'none',
-        items: [
-          {
-            type: 'stain',
-            severity: 'moderate',
-            description: 'Visible spot stain detected on front fabric panel',
-            bbox: [0.35, 0.42, 0.45, 0.52],
-            pixel_area: 195,
-            confidence: 0.88,
-            penalty: 20
-          },
-          {
-            type: 'hole',
-            severity: 'moderate',
-            description: 'Small puncture / hole detected near bottom seam',
-            bbox: [0.72, 0.65, 0.76, 0.69],
-            pixel_area: 42,
-            confidence: 0.82,
-            penalty: 12
-          }
-        ]
-      },
-      reason: 'Rejected: Quality score (68/100) below acceptable rental threshold (75). 2 moderate defect(s) detected.',
-      fabric_metrics: {
-        estimated_coverage_pct: 85.0,
-        dominant_color_bgr: [50, 40, 150],
-        color_uniformity_score: 82.0
-      },
-      ai_generation_analysis: {
-        is_ai_generated: false,
-        ai_confidence_score: 0.05,
-        spectral_ratio: 0.95,
-        sensor_noise_residual: 2.1,
-        verdict: 'AUTHENTIC_CAMERA_PHOTO',
-        ai_reasons: []
-      },
-      color_and_contrast_analysis: {
-        is_acceptable_lighting: true,
-        exposure_verdict: 'OPTIMAL',
-        contrast_verdict: 'GOOD',
-        color_cast_detected: false,
-        mean_luminance: 122.0,
-        contrast_std: 38.0,
-        dynamic_range: 98.0,
-        sharpness_score: 160.0,
-        issues: []
-      },
-      structural_damage_analysis: {
-        is_ripped_or_torn: true,
-        rips_count: 0,
-        holes_count: 1,
-        damaged_defects: [
-          {
-            type: 'hole',
-            severity: 'moderate',
-            description: 'Small puncture / hole detected near bottom seam',
-            bbox: [0.72, 0.65, 0.76, 0.69],
-            pixel_area: 42,
-            confidence: 0.82,
-            penalty: 12
-          }
-        ]
-      },
-      engine: 'loopwear-cv-stub-v1'
+      imagesCompared: cvValid.length,
+      duplicatePairs,
+      hasDuplicates: duplicatePairs.length > 0,
+      minColorSimilarity: minSimilarity,
+      avgColorSimilarity: avgSimilarity,
+      hasGarmentMismatch
     };
   }
 }

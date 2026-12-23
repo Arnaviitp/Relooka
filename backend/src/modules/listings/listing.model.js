@@ -109,6 +109,38 @@ const listingSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.Mixed,
       default: null
     },
+    aiVerification: {
+      decision: {
+        type: String,
+        enum: ['APPROVED', 'VERIFICATION_PASSED_NOT_PUBLISHED', 'REJECTED', 'NEEDS_REUPLOAD', 'NOT_RUN'],
+        default: 'NOT_RUN',
+        index: true
+      },
+      modelVersion: { type: String, default: null },
+      scores: {
+        imageQualityScore: { type: Number, default: null },
+        clothingVisibilityScore: { type: Number, default: null },
+        physicalConditionScore: { type: Number, default: null },
+        defectSeverityScore: { type: Number, default: null },
+        overallScore: { type: Number, default: null }
+      },
+      confidence: {
+        defectConfidence: { type: Number, default: null },
+        modelConfidence: { type: Number, default: null },
+        uncertaintyLevel: { type: String, enum: ['low', 'medium', 'high', null], default: null }
+      },
+      reason: { type: String, default: null },
+      recommendations: { type: [String], default: [] },
+      decisionBasis: { type: [String], default: [] },
+      imageCount: { type: Number, default: 0 },
+      verifiedAt: { type: Date, default: null }
+    },
+    idempotencyKey: {
+      type: String,
+      trim: true,
+      maxlength: 128,
+      default: undefined
+    },
     // Media constraints: up to 6 photos + 1 short video
     photos: {
       type: [String],
@@ -124,12 +156,16 @@ const listingSchema = new mongoose.Schema(
       type: String,
       default: null
     },
-    // Status machine for listing
-    // Goes live only after verification AND both QC checks
+    // Status machine for listing:
+    // Automated AI verification decides:
+    //   active               -> APPROVED & auto-publish enabled
+    //   verified_unpublished -> VERIFICATION_PASSED_NOT_PUBLISHED (auto-publish disabled)
+    //   rejected             -> REJECTED (non-clothing or disqualifying defect)
+    //   needs_reupload       -> NEEDS_REUPLOAD (insufficient image evidence or AI outage)
     status: {
       type: String,
-      enum: ['draft', 'pending_verification', 'active', 'rented', 'inactive'],
-      default: 'draft',
+      enum: ['draft', 'pending_verification', 'active', 'verified_unpublished', 'rented', 'inactive', 'rejected', 'needs_reupload'],
+      default: 'needs_reupload',
       index: true
     },
     isVerified: {
@@ -171,6 +207,10 @@ const listingSchema = new mongoose.Schema(
 
 listingSchema.index({ category: 1, occasionTags: 1, status: 1 });
 listingSchema.index({ dailyRent: 1 });
+listingSchema.index(
+  { lenderId: 1, idempotencyKey: 1 },
+  { unique: true, sparse: true }
+);
 
 const Listing = mongoose.model('Listing', listingSchema);
 
