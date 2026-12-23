@@ -6,6 +6,7 @@ import 'package:relooka/core/app_colors.dart';
 import 'package:relooka/core/app_routes.dart';
 import 'package:relooka/core/app_theme.dart';
 import 'package:relooka/models/product_model.dart';
+import 'package:relooka/services/external_link.dart';
 import 'package:relooka/services/product_service.dart';
 import 'package:relooka/widgets/page_shell.dart';
 import 'package:relooka/widgets/product_card.dart';
@@ -316,6 +317,39 @@ class _HomeFooter extends StatelessWidget {
   }
 
   Widget _brandSection() {
+    const socials = [
+      (
+        label: 'Instagram',
+        url: 'https://instagram.com/official_relooka',
+        icon: Icons.camera_alt_outlined,
+      ),
+      (
+        label: 'Facebook',
+        url: 'https://www.facebook.com/people/ReLooka/61596414046943/',
+        icon: Icons.facebook_outlined,
+      ),
+      (
+        label: 'X',
+        url: 'https://x.com/relooka_',
+        icon: Icons.alternate_email,
+      ),
+      (
+        label: 'LinkedIn',
+        url: 'https://www.linkedin.com/company/relooka-fashion/',
+        icon: Icons.business_center_outlined,
+      ),
+      (
+        label: 'YouTube',
+        url: 'https://www.youtube.com/@ReLookaOfficial',
+        icon: Icons.play_circle_outline,
+      ),
+      (
+        label: 'Linktree',
+        url: 'https://linktr.ee/relooka',
+        icon: Icons.link,
+      ),
+    ];
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -335,6 +369,62 @@ class _HomeFooter extends StatelessWidget {
             color: Colors.white70,
             height: 1.6,
           ),
+        ),
+        const SizedBox(height: 20),
+        const Text(
+          'Follow Us',
+          style: TextStyle(
+            color: Colors.white,
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final social in socials)
+              Tooltip(
+                message: social.url,
+                child: InkWell(
+                  onTap: () => openExternalUrl(social.url),
+                  borderRadius: BorderRadius.circular(20),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withOpacity(0.08),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(
+                        color: Colors.white24,
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          social.icon,
+                          color: Colors.white,
+                          size: 14,
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          social.label,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+          ],
         ),
       ],
     );

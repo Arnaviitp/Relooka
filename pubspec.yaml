@@ -25,7 +25,5 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
-  # Put your real product / hero photos here and reference them in
-  # product_service.dart (imageUrl) or page_shell.dart (HeroBanner.imageUrl).
-  # assets:
-  #   - assets/images/
+  assets:
+    - assets/images/relooka_logo.png
