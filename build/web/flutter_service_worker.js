@@ -3,11 +3,12 @@ const MANIFEST = 'flutter-app-manifest';
 const TEMP = 'flutter-temp-cache';
 const CACHE_NAME = 'flutter-app-cache';
 
-const RESOURCES = {"assets/AssetManifest.bin": "028cdb9d815cee3bf5762aedd42eeae8",
-"assets/AssetManifest.bin.json": "23d5ab055984af9152000a8085800921",
-"assets/AssetManifest.json": "af236ac12b2f46aec036331dff11b999",
+const RESOURCES = {"assets/AssetManifest.bin": "df69c511dde16cfe3b06d19fae35e25d",
+"assets/AssetManifest.bin.json": "483001f48ed35cef46f89c30788806ff",
+"assets/AssetManifest.json": "17663c0deb109a058d75fc1129995cba",
+"assets/assets/images/relooka_logo.png": "0c3ad8d7120bd7c41280bfb790cbc26e",
 "assets/FontManifest.json": "7b2a36307916a9721811788013e65289",
-"assets/fonts/MaterialIcons-Regular.otf": "ddb5e8368e70458ecdf5e0e9559cf6cf",
+"assets/fonts/MaterialIcons-Regular.otf": "0d17f0d5b8f3fb42a2ce13f59fc238b9",
 "assets/NOTICES": "3a85956ccf9abe7e0e2387e31f5c85df",
 "assets/packages/flutter_map/lib/assets/flutter_map_logo.png": "208d63cc917af9713fc9572bd5c09362",
 "assets/shaders/ink_sparkle.frag": "ecc85a2e95f5e9f53123dcaf8cb9b6ce",
@@ -22,14 +23,14 @@ const RESOURCES = {"assets/AssetManifest.bin": "028cdb9d815cee3bf5762aedd42eeae8
 "canvaskit/skwasm.wasm": "39dd80367a4e71582d234948adc521c0",
 "favicon.png": "5dcef449791fa27946b3d35ad8803796",
 "flutter.js": "83d881c1dbb6d6bcd6b42e274605b69c",
-"flutter_bootstrap.js": "c1727bbda2a93ab5a4c0519fd7b44174",
+"flutter_bootstrap.js": "486d1a27581b027d54161d11b1a9cc96",
 "icons/Icon-192.png": "ac9a721a12bbc803b44f645561ecb1e1",
 "icons/Icon-512.png": "96e752610906ba2a93c65f8abe1645f1",
 "icons/Icon-maskable-192.png": "c457ef57daa1d16f64b27b786ec2ea3c",
 "icons/Icon-maskable-512.png": "301a7604d45b3e739efc881eb04896ea",
 "index.html": "7c751f22d0a8510f42a7129812a32d02",
 "/": "7c751f22d0a8510f42a7129812a32d02",
-"main.dart.js": "cb10992b5ddb2facd64150f58196a0a3",
+"main.dart.js": "dceff16ca81c38ad3781602e8b6a0a9f",
 "manifest.json": "87daf597eac1fa04156603fc4823f5cb",
 "version.json": "1c2850370d859337d3a4e3fe5e96546f"};
 // The application shell files that are downloaded before a service worker can

@@ -24,44 +24,46 @@ class BrandLogo extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final fontSize = size ?? (height != null ? height! * 0.44 : 28.0);
+    final resolvedWidth = width ?? (size != null ? size! * 3.4 : 110.0);
+    final resolvedHeight = height ?? (size != null ? size! * 1.9 : 60.0);
 
-    final mark = RichText(
-      text: TextSpan(
-        style: AppTheme.heading(size: fontSize, color: textColor),
-        children: [
-          const TextSpan(text: 'Re', style: TextStyle(color: AppColors.accent)),
-          const TextSpan(text: 'L'),
-          WidgetSpan(
-            alignment: PlaceholderAlignment.baseline,
-            baseline: TextBaseline.alphabetic,
-            child: Padding(
-              padding: EdgeInsets.symmetric(horizontal: fontSize * 0.03),
-              child: InfinityMark(size: fontSize),
+    final fallbackMark = FittedBox(
+      fit: BoxFit.contain,
+      alignment: Alignment.center,
+      child: RichText(
+        text: TextSpan(
+          style: AppTheme.heading(size: fontSize, color: textColor),
+          children: [
+            const TextSpan(text: 'Re', style: TextStyle(color: AppColors.accent)),
+            const TextSpan(text: 'L'),
+            WidgetSpan(
+              alignment: PlaceholderAlignment.baseline,
+              baseline: TextBaseline.alphabetic,
+              child: Padding(
+                padding: EdgeInsets.symmetric(horizontal: fontSize * 0.03),
+                child: InfinityMark(size: fontSize),
+              ),
             ),
-          ),
-          const TextSpan(text: 'ka'),
-        ],
+            const TextSpan(text: 'ka'),
+          ],
+        ),
       ),
     );
 
-    if (width != null || height != null) {
-      return Semantics(
-        label: 'ReLooka',
-        child: SizedBox(
-          width: width,
-          height: height,
-          child: FittedBox(
-            fit: BoxFit.contain,
-            alignment: Alignment.center,
-            child: ExcludeSemantics(child: mark),
-          ),
-        ),
-      );
-    }
-
     return Semantics(
       label: 'ReLooka',
-      child: ExcludeSemantics(child: mark),
+      child: Image.asset(
+        'assets/images/relooka_logo.png',
+        width: resolvedWidth,
+        height: resolvedHeight,
+        fit: BoxFit.contain,
+        alignment: Alignment.center,
+        errorBuilder: (_, __, ___) => SizedBox(
+          width: resolvedWidth,
+          height: resolvedHeight,
+          child: fallbackMark,
+        ),
+      ),
     );
   }
 }
