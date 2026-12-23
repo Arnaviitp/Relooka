@@ -436,8 +436,8 @@ class _HomeFooter extends StatelessWidget {
           ),
         ),
         SizedBox(height: 5),
-        Text(
-          'Email to be announced',
+        SelectableText(
+          'relooka.connect@gmail.com',
           style: TextStyle(
             color: Colors.white70,
             fontSize: 13,
